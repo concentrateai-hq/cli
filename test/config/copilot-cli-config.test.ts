@@ -283,6 +283,9 @@ fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({
   return () => JSON.parse(fs.readFileSync(record, "utf8"));
 }
 
+// cn pins each new session's ID so it can read back the model the user ended on.
+const UUID = expect.stringMatching(/^[0-9a-f-]{36}$/);
+
 test("cn copilot launches Copilot CLI with Concentrate's providers and keeps the key out of the file", () => {
   const { bin, config, env } = setup();
   writeCatalog(config, models);
@@ -300,6 +303,8 @@ test("cn copilot launches Copilot CLI with Concentrate's providers and keeps the
   expect(seen.args).toStrictEqual([
     "--model",
     "concentrate-claude/claude-sonnet-5-5",
+    "--session-id",
+    UUID,
     "-p",
     "hi",
   ]);
@@ -333,7 +338,12 @@ test("cn copilot keeps a model the user passes to Copilot directly", () => {
     env: { ...env, COPILOT_HOME: tempDir() },
   });
   expect(result.status, result.stderr).toBe(0);
-  expect(record().args).toStrictEqual(["--model", "mine/local"]);
+  expect(record().args).toStrictEqual([
+    "--session-id",
+    UUID,
+    "--model",
+    "mine/local",
+  ]);
 });
 
 test("cn copilot --model picks the provider for that model", () => {
@@ -347,6 +357,8 @@ test("cn copilot --model picks the provider for that model", () => {
   expect(record().args).toStrictEqual([
     "--model",
     "concentrate-openai/gpt-6.2-sol",
+    "--session-id",
+    UUID,
   ]);
 });
 

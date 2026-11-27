@@ -287,3 +287,71 @@ test("codex: after the session ends, cn prints the command that resumes it throu
     expect.stringContaining("cn codex resume 01a1-resume-me"),
   );
 });
+
+// Like the real Copilot CLI: session-state/<session-id>/events.jsonl, with each
+// model switch recorded as provider/model.
+const copilotWrites = (home, ...models) => `
+if (argv[0] === "--version") process.exit(0);
+const id = opt("--session-id") || "unpinned";
+const dir = path.join(${JSON.stringify(home)}, "session-state", id);
+fs.mkdirSync(dir, { recursive: true });
+const start = JSON.stringify({ type: "session.start", data: { sessionId: id, selectedModel: opt("--model") } });
+const change = (newModel) => JSON.stringify({ type: "session.model_change", data: { newModel } });
+const reply = JSON.stringify({ type: "assistant.message", data: { model: "gpt-5.4" } });
+fs.writeFileSync(path.join(dir, "events.jsonl"), [start, ...${JSON.stringify(models)}.map(change), reply].join("\\n") + "\\n");`;
+
+const copilotRig = () => {
+  const r = rig();
+  r.env.COPILOT_HOME = tempDir("cn-copilot-home-");
+  return r;
+};
+
+test("copilot: a model switched inside the tool is remembered for next time", async () => {
+  const r = copilotRig();
+  r.tool(
+    "copilot",
+    copilotWrites(r.env.COPILOT_HOME, "concentrate-claude/claude-opus-4-6"),
+  );
+  expect(await r.run("copilot-cli")).toBe(0);
+  expect(r.saved("copilot-cli")).toBe("claude-opus-4-6");
+});
+
+test("copilot: a switch to one of GitHub's own models is not remembered", async () => {
+  const r = copilotRig();
+  r.tool(
+    "copilot",
+    copilotWrites(
+      r.env.COPILOT_HOME,
+      "concentrate-openai/gpt-5.4",
+      "claude-opus-4-6",
+    ),
+  );
+  await r.run("copilot-cli");
+  expect(r.configWritten()).toBe(false);
+});
+
+test("copilot: another session in the same Copilot home is not mistaken for this one", async () => {
+  const r = copilotRig();
+  r.tool(
+    "copilot",
+    `${copilotWrites(r.env.COPILOT_HOME)}
+const other = path.join(${JSON.stringify(r.env.COPILOT_HOME)}, "session-state", "someone-else");
+fs.mkdirSync(other, { recursive: true });
+fs.writeFileSync(path.join(other, "events.jsonl"), JSON.stringify({ type: "session.model_change", data: { newModel: "concentrate-claude/claude-opus-4-6" } }) + "\\n");`,
+  );
+  await r.run("copilot-cli");
+  expect(r.configWritten()).toBe(false);
+});
+
+test.each([["--continue"], ["--resume=abc1234"], ["--session-id", "abc"]])(
+  "copilot: nothing is remembered for a resumed session: %s",
+  async (...forwarded) => {
+    const r = copilotRig();
+    r.tool(
+      "copilot",
+      copilotWrites(r.env.COPILOT_HOME, "concentrate-claude/claude-opus-4-6"),
+    );
+    await r.run("copilot-cli", { forwarded });
+    expect(r.configWritten()).toBe(false);
+  },
+);
