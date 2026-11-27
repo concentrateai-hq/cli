@@ -2,9 +2,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { test, expect } from "vitest";
 import { prepareClaudeProfile } from "../../src/lib/claude/claude-profile.js";
+import {
+  SHARED_DIRS,
+  SHARED_FILES,
+} from "../../src/lib/claude/claude-share.js";
 import { tempDir } from "../helpers.js";
 
-test("Claude profile isolates settings while sharing conversation files", () => {
+test("Claude profile isolates settings while sharing conversation files and customizations", () => {
   const root = tempDir("cn-profile-test-");
   const source = path.join(root, "original");
   fs.mkdirSync(path.join(source, "projects", "project"), { recursive: true });
@@ -63,11 +67,11 @@ test("Claude profile isolates settings while sharing conversation files", () => 
     );
     fs.writeFileSync(
       path.join(profile.directory, "skills", "skill.md"),
-      "changed copy",
+      "changed under cn",
     );
     expect(
       fs.readFileSync(path.join(source, "skills", "skill.md"), "utf8"),
-    ).toBe("original skill");
+    ).toBe("changed under cn");
   } finally {
     profile.cleanup();
   }
@@ -174,7 +178,7 @@ test("every launch shares one profile, keeps what Claude saved there, and gets i
   expect(fs.existsSync(second.ended)).toBe(false);
 });
 
-test("customizations re-sync each launch, including deletions", () => {
+test("customizations follow the user's setup each launch, including deletions", () => {
   const { source, env } = sourceEnv("cn-profile-resync-");
   fs.mkdirSync(path.join(source, "skills"));
   fs.writeFileSync(path.join(source, "skills", "skill.md"), "v1");
@@ -197,7 +201,8 @@ test("customizations re-sync each launch, including deletions", () => {
       "cn-session-end.cjs",
       "projects",
       "settings.json",
-      "skills",
+      ...SHARED_DIRS,
+      ...SHARED_FILES,
     ]),
   );
 });

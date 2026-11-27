@@ -44,8 +44,16 @@ only; add `--include-non-interactive` to include scripted runs and subagent thre
 
 Use the same OS account and configuration directory that saved the session.
 For Claude, `cn` keeps its own Claude profile in `claude-profile/` under its
-configuration directory, refreshed from your user profile at each launch, while
-sharing its project session directory. Sign-ins and MCP server approvals made
+configuration directory. It shares your Claude folder's sessions, plugins,
+skills, commands, agents, hooks, rules, output styles, workflows, themes,
+`CLAUDE.md` and `keybindings.json`, so anything you install or edit under
+`cn claude` is in your own Claude setup too. If a copy of `CLAUDE.md` or
+`keybindings.json` saved under `cn claude` differs from yours, the newer one is
+kept and the other is saved in `claude-profile-backups/`.
+Your `settings.json` and `settings.local.json` are copied at each launch and
+never changed by `cn claude`. Plugins enabled and marketplaces added under
+`cn claude` stay in its copy; enable them in plain `claude` with `/plugin` if you
+want them there too. Sign-ins and MCP server approvals made
 under `cn claude` last between launches. Model changes inside `cn claude` therefore do not
 change the default model in your ordinary Claude user settings. Claude itself
 chooses how to restore a session's last model when you later resume it normally;
