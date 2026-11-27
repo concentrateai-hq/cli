@@ -1,7 +1,7 @@
 import os from "node:os";
 import fs from "node:fs";
 import path from "node:path";
-import { test, expect } from "vitest";
+import { test, expect, vi } from "vitest";
 
 import { launch } from "../../dist/lib/cli/launch.js";
 import { readPreferences, writeJson } from "../../dist/lib/config/settings.js";
@@ -203,20 +203,23 @@ fs.writeFileSync(path.join(sessions, "--project--", "native-session.jsonl"), "sa
   expect(r.configWritten()).toBe(false);
 });
 
-const piTempDirsExcept = (known = new Set()) =>
-  fs
-    .readdirSync(os.tmpdir())
-    .filter((n) => n.startsWith("cn-pi-") && !known.has(n));
-
 test("pi: a failure while preparing removes the temporary directory", async () => {
   const r = rig();
   r.tool("pi", "");
   const invalid = path.join(r.bin, "invalid-agent");
   fs.writeFileSync(invalid, "not a directory");
   r.env.PI_CODING_AGENT_DIR = invalid;
-  const before = new Set(piTempDirsExcept());
-  await expect(r.run("pi")).rejects.toThrow();
-  expect(piTempDirsExcept(before)).toStrictEqual([]);
+  // A private temp folder: other test files create cn-pi-* folders in the
+  // shared one at the same time.
+  const tmp = tempDir("cn-tmp-");
+  vi.stubEnv("TMPDIR", tmp);
+  try {
+    expect(os.tmpdir()).toBe(tmp);
+    await expect(r.run("pi")).rejects.toThrow();
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  expect(fs.readdirSync(tmp)).toStrictEqual([]);
 });
 
 // Like the real Codex: a dated rollout file whose first line is a session_meta header.
