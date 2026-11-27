@@ -63,7 +63,7 @@ if (${JSON.stringify(name)} === "codex" && process.argv.includes("--bundled")) {
 }
 fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({
   args: process.argv.slice(2),
-  env: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(ANTHROPIC_|CONCENTRATE_|PI_CODING|CN_CLAUDE|CLAUDE_CODE_AUTO_MODE_MODEL$|CLAUDE_CODE_MAX_CONTEXT_TOKENS$)/.test(k))),
+  env: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(ANTHROPIC_|CONCENTRATE_|PI_CODING|CN_CLAUDE|CLAUDE_CODE_AUTO_MODE_MODEL$|CLAUDE_CODE_MAX_CONTEXT_TOKENS$|ENABLE_TOOL_SEARCH$|CLAUDE_CODE_DISABLE_ADVISOR_TOOL$)/.test(k))),
 }));
 process.exit(${exitCode});
 `;

@@ -1,14 +1,20 @@
 import { record, positiveTokens } from "../validation.js";
 import type { Harness, Environment } from "../types.js";
 import { randomUUID } from "node:crypto";
+import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { prepareClaudeContext } from "../claude/claude-context.js";
+import {
+  prepareClaudeContext,
+  pruneBackgroundContexts,
+} from "../claude/claude-context.js";
 import { prepareClaudeProfile } from "../claude/claude-profile.js";
 import { repairClaudeSessions } from "../claude/claude-session-repair.js";
 import { API_ROOT } from "../catalog.js";
-import { CLAUDE_BLANKED, CLAUDE_KEY_VAR, claudeSettings } from "./pickers.js";
+import { CnError, EXIT } from "../errors.js";
+import { hasOption } from "../sessions.js";
+import { CLAUDE_KEY_VAR, CLAUDE_ROUTING, claudeSettings } from "./pickers.js";
 import { filesIn, lastModelInTranscript, regularFile } from "./recall.js";
 
 const RESUMES = [
@@ -24,6 +30,47 @@ const resumes = (forwarded: string[]) =>
   forwarded.some((arg) =>
     RESUMES.some((flag) => arg === flag || arg.startsWith(`${flag}=`)),
   );
+
+// These need a claude.ai subscription sign-in, which a Concentrate session
+// does not use, so Claude Code ignores them without a word.
+const SIGN_IN_ONLY = ["--remote-control", "--rc", "--chrome"];
+
+const listNames = (names: string[]) =>
+  names.length > 1
+    ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`
+    : names.join("");
+
+// Provider routing in the user's settings would outrank Concentrate, so it is
+// removed from cn's copies. Returns the names that were set to something, and
+// the env names those settings still choose.
+function scrubCopiedSettings(directory: string) {
+  const cleared = new Set<string>();
+  const chosen = new Set<string>();
+  for (const name of ["settings.json", "settings.local.json"]) {
+    const file = path.join(directory, name);
+    let data: unknown;
+    try {
+      data = JSON.parse(fs.readFileSync(file, "utf8"));
+    } catch {
+      continue; // none, or damaged: Claude reports that itself
+    }
+    const block = record(record(data).env);
+    const found = Object.keys(block).filter((key) =>
+      CLAUDE_ROUTING.includes(key),
+    );
+    for (const key of Object.keys(block))
+      if (!found.includes(key)) chosen.add(key);
+    if (!found.length) continue;
+    for (const key of found) {
+      if (block[key] !== "") cleared.add(key);
+      delete block[key];
+    }
+    fs.writeFileSync(file, JSON.stringify(data, null, 2) + "\n", {
+      mode: 0o600,
+    });
+  }
+  return { cleared, chosen };
+}
 
 // Claude names each transcript after its session ID, under a per-directory folder.
 function recallClaudeModel({
@@ -57,9 +104,24 @@ const adapter: Harness = {
   modelFlags: ["--model"],
 
   async prepare({ executable, model, key, available, forwarded, env, mcp }) {
+    if (hasOption(forwarded, "--desktop"))
+      throw new CnError(
+        "--desktop opens the Claude Desktop app, which needs a claude.ai subscription sign-in and can't run through Concentrate. Run claude --desktop directly instead.",
+        EXIT.USAGE,
+      );
+    const signInOnly = SIGN_IN_ONLY.filter((flag) =>
+      hasOption(forwarded, flag),
+    );
+    if (signInOnly.length)
+      console.error(
+        `cn: ${listNames(signInOnly)} need${signInOnly.length > 1 ? "" : "s"} a claude.ai subscription sign-in, so ${signInOnly.length > 1 ? "they do" : "it does"} nothing through Concentrate.`,
+      );
+    const claudeModel = /claude-/i.test(model);
+    // Background sessions keep running, and restarting, after cn exits.
+    const background = hasOption(forwarded, "--bg", "--background");
     // Pinning the session ID tells cn exactly which transcript is this run's.
     // A resumed session already has an ID, so nothing is remembered for it.
-    const sessionId = resumes(forwarded) ? null : randomUUID();
+    const sessionId = resumes(forwarded) || background ? null : randomUUID();
     // The key travels in the child's environment only, under a name only cn's helper reads.
     // Non-Claude sessions run auto mode checks on their own model, not Claude
     // Code's default. The caller can choose another explicitly. Needs 2.1.302+.
@@ -102,15 +164,51 @@ const adapter: Harness = {
       available,
       forwarded,
       env,
+      background,
     });
     let profile;
+    let copied;
     try {
       profile = prepareClaudeProfile(env, mcp);
+      copied = scrubCopiedSettings(profile.directory);
     } catch (error) {
       context?.cleanup();
       profile?.cleanup();
       throw error;
     }
+    try {
+      pruneBackgroundContexts(env, profile.directory);
+    } catch {
+      // Best effort: a later launch tries again.
+    }
+    const cleared = CLAUDE_ROUTING.filter(
+      (name) => env[name] || copied.cleared.has(name),
+    );
+    if (cleared.length)
+      console.error(
+        `cn: Cleared ${cleared.join(", ")} so Claude Code uses Concentrate.`,
+      );
+    const extra: Record<string, string> = {};
+    if (!claudeModel) {
+      // Non-Claude models can't load deferred tools through Concentrate, so
+      // tools such as WebSearch and MCP tools are sent up front instead.
+      if (
+        env.ENABLE_TOOL_SEARCH === undefined &&
+        !copied.chosen.has("ENABLE_TOOL_SEARCH")
+      )
+        extra.ENABLE_TOOL_SEARCH = "false";
+      // Claude Code exits when --advisor meets a model without the advisor.
+      if (
+        hasOption(forwarded, "--advisor") &&
+        env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL === undefined
+      ) {
+        extra.CLAUDE_CODE_DISABLE_ADVISOR_TOOL = "1";
+        console.error(
+          `cn: The advisor needs a Claude model, so it is off for this ${model} session.`,
+        );
+      }
+    }
+    Object.assign(settings.env, extra);
     settings.hooks = {
       SessionEnd: [{ hooks: [{ type: "command", command: profile.endHook }] }],
     };
@@ -139,9 +237,10 @@ const adapter: Harness = {
         ...(contextTokens
           ? { CLAUDE_CODE_MAX_CONTEXT_TOKENS: contextTokens }
           : {}),
+        ...extra,
       },
       // Drop inherited credentials and routing switches.
-      unset: CLAUDE_BLANKED,
+      unset: CLAUDE_ROUTING,
       recall: () => (sessionId ? recallClaudeModel({ env, sessionId }) : null),
       cleanup() {
         context?.cleanup();
