@@ -32,8 +32,17 @@ const resumes = (forwarded: string[]) =>
   );
 
 // These need a claude.ai subscription sign-in, which a Concentrate session
-// does not use, so Claude Code ignores them without a word.
-const SIGN_IN_ONLY = ["--remote-control", "--rc", "--chrome"];
+// does not use, so Claude Code ignores them or fails without saying why.
+const SIGN_IN_ONLY = ["--remote-control", "--rc", "--chrome", "--teleport"];
+
+// Keys and sign-in tokens are replaced by Concentrate's key on every launch,
+// so clearing them is expected and not worth a line each time.
+const QUIET_CLEARED = new Set([
+  "ANTHROPIC_API_KEY",
+  "ANTHROPIC_AUTH_TOKEN",
+  "CLAUDE_CODE_OAUTH_TOKEN",
+  "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
+]);
 
 const listNames = (names: string[]) =>
   names.length > 1
@@ -182,7 +191,8 @@ const adapter: Harness = {
       // Best effort: a later launch tries again.
     }
     const cleared = CLAUDE_ROUTING.filter(
-      (name) => env[name] || copied.cleared.has(name),
+      (name) =>
+        !QUIET_CLEARED.has(name) && (env[name] || copied.cleared.has(name)),
     );
     if (cleared.length)
       console.error(

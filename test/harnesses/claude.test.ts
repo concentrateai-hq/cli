@@ -377,6 +377,7 @@ test.each([
   [["--chrome"], "--chrome needs a claude.ai subscription sign-in"],
   [["--remote-control", "box"], "--remote-control needs"],
   [["--rc", "--chrome"], "--rc and --chrome need"],
+  [["--teleport"], "--teleport needs a claude.ai subscription sign-in"],
 ])("claude says when %j can't work through Concentrate", (flags, line) => {
   const { bin, env } = setup();
   const record = fakeTool(bin, "claude");
@@ -463,6 +464,19 @@ fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ env: process.env, a
       .ANTHROPIC_UNIX_SOCKET,
     "the user's own settings are untouched",
   ).toBe("/tmp/secret-socket");
+});
+
+test("claude clears a plain API key in the shell without a notice", () => {
+  const { bin, env } = setup();
+  const record = fakeTool(bin, "claude");
+  const result = runCn(["claude"], {
+    env: { ...env, ANTHROPIC_API_KEY: "shell-key", ANTHROPIC_AUTH_TOKEN: "t" },
+  });
+  expect(result.status, result.stderr).toBe(0);
+  const seen = record();
+  expect(seen.env.ANTHROPIC_API_KEY).toBe(undefined);
+  expect(seen.env.ANTHROPIC_AUTH_TOKEN).toBe(undefined);
+  expect(result.stderr).not.toContain("Cleared");
 });
 
 test("claude prints nothing about routing when nothing was set", () => {

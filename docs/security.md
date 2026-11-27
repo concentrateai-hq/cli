@@ -2,7 +2,7 @@
 
 - **Session credentials** reach tools through the child environment and Claude’s environment-based helper. Keys are never placed in argv (visible in `ps`). The saved key lives in private `credentials.json` (mode `0600`). Keys and model IDs with spaces or control characters are refused, and errors never repeat them.
 - **Claude Code** reads credentials from several places, and anything it finds is sent to the gateway. Under `cn` it ignores all of them:
-  - These are removed from its environment and from the `env` block of cn's copy of your settings: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_CUSTOM_HEADERS`, `CLAUDE_CODE_OAUTH_TOKEN`, and every Bedrock, Vertex, Foundry, and other provider switch, endpoint, credential, and skip-auth setting Claude Code reads. cn prints the names it cleared, never their values.
+  - These are removed from its environment and from the `env` block of cn's copy of your settings: `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_CUSTOM_HEADERS`, `CLAUDE_CODE_OAUTH_TOKEN`, and every Bedrock, Vertex, Foundry, and other provider switch, endpoint, credential, and skip-auth setting Claude Code reads. cn prints the names of provider settings it cleared, never their values; plain keys and sign-in tokens are cleared without a notice.
   - Those that read an empty value as unset are also blanked in the settings `cn` passes, which outrank project settings files too.
   - The key arrives only through an `apiKeyHelper` that reads it from the child's environment. This means your own `apiKeyHelper` or settings `env` block can't send another credential to Concentrate.
   - A login made with `/login` inside `cn claude` is never used: `cn`'s `apiKeyHelper` outranks it.
