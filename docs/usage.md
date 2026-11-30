@@ -109,9 +109,13 @@ For custom models in Claude Code, cn updates context limits, output caps, and
 supported reasoning effort as models change. This requires Claude Code 2.1.302+
 with mods enabled. See [tool compatibility](docs/compatibility.md) for details.
 
-With a non-Claude model, `cn claude` sends tools such as WebSearch and MCP tools
-up front (`ENABLE_TOOL_SEARCH=false`, unless you set it yourself) and turns off
-the advisor if you pass `--advisor`. `--remote-control`, `--chrome` and
+`cn claude` sends tools such as WebSearch and MCP tools up front
+(`ENABLE_TOOL_SEARCH=false`), so they keep working after `/model` switches to a
+non-Claude model. It keeps the main conversation's prompt cache for an hour
+(`promptCacheTtl: "1h"`) and turns off Claude Code's attribution header
+(`CLAUDE_CODE_ATTRIBUTION_HEADER=0`) so the cache can be reused. Your own value
+for any of these wins. With a non-Claude model, it turns off the advisor if you
+pass `--advisor`. `--remote-control`, `--chrome` and
 `--teleport` need a claude.ai subscription sign-in, so they do nothing through Concentrate, and
 `--desktop` is refused. Background sessions (`--bg`) keep following model
 switches after cn exits.

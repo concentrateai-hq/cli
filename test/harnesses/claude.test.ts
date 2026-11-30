@@ -313,7 +313,7 @@ test("cn claude passes the saved org MCP servers to Claude's profile", () => {
   });
 });
 
-test("claude sends tools up front for non-Claude models unless the user chose", () => {
+test("claude sends tools up front for every model unless the user chose", () => {
   const { bin, env } = setup();
   const record = fakeTool(bin, "claude");
   expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
@@ -321,12 +321,13 @@ test("claude sends tools up front for non-Claude models unless the user chose", 
   expect(seen.env.ENABLE_TOOL_SEARCH).toBe("false");
   expect(JSON.parse(seen.args[1]).env.ENABLE_TOOL_SEARCH).toBe("false");
 
+  // A Claude session can switch to a non-Claude model with /model.
   expect(runCn(["claude", "--model", "claude-sonnet-5"], { env }).status).toBe(
     0,
   );
   seen = record();
-  expect(seen.env.ENABLE_TOOL_SEARCH).toBe(undefined);
-  expect(JSON.parse(seen.args[1]).env.ENABLE_TOOL_SEARCH).toBe(undefined);
+  expect(seen.env.ENABLE_TOOL_SEARCH).toBe("false");
+  expect(JSON.parse(seen.args[1]).env.ENABLE_TOOL_SEARCH).toBe("false");
 
   const own = { ...env, ENABLE_TOOL_SEARCH: "auto" };
   expect(runCn(["claude", "--model", "glm-5.3"], { env: own }).status).toBe(0);
@@ -342,6 +343,39 @@ test("claude sends tools up front for non-Claude models unless the user chose", 
   );
   expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
   expect(JSON.parse(record().args[1]).env.ENABLE_TOOL_SEARCH).toBe(undefined);
+});
+
+test("claude keeps the prompt cache stable and for an hour unless the user chose", () => {
+  const { bin, env } = setup();
+  const record = fakeTool(bin, "claude");
+  expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
+  let seen = record();
+  let settings = JSON.parse(seen.args[1]);
+  expect(settings.promptCacheTtl).toBe("1h");
+  for (const [name, value] of Object.entries({
+    CLAUDE_CODE_ATTRIBUTION_HEADER: "0",
+    CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "0",
+    CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP: "1",
+  })) {
+    expect(seen.env[name]).toBe(value);
+    expect(settings.env[name]).toBe(value);
+  }
+
+  const home = path.join(env.HOME, ".claude");
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(
+    path.join(home, "settings.json"),
+    JSON.stringify({
+      promptCacheTtl: "5m",
+      env: { CLAUDE_CODE_ATTRIBUTION_HEADER: "1" },
+    }),
+  );
+  expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
+  seen = record();
+  settings = JSON.parse(seen.args[1]);
+  expect(settings.promptCacheTtl).toBe(undefined);
+  expect(settings.env.CLAUDE_CODE_ATTRIBUTION_HEADER).toBe(undefined);
+  expect(settings.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP).toBe("1");
 });
 
 test("claude turns the advisor off for non-Claude models instead of failing", () => {

@@ -52,6 +52,21 @@ const listNames = (names: string[]) =>
 // Provider routing in the user's settings would outrank Concentrate, so it is
 // removed from cn's copies. Returns the names that were set to something, and
 // the env names those settings still choose.
+// Settings for every cn claude session; the user's own value wins.
+const GATEWAY_ENV: Record<string, string> = {
+  // /model can switch to a non-Claude model at any time, and those can't load
+  // deferred tools through Concentrate, so WebSearch and MCP tools are sent
+  // up front.
+  ENABLE_TOOL_SEARCH: "false",
+  // The per-request attribution line changes the start of the prompt, which
+  // would stop the prompt cache from being reused.
+  CLAUDE_CODE_ATTRIBUTION_HEADER: "0",
+  // The /model list comes from cn, not from probing the gateway.
+  CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "0",
+  // Model IDs are sent as chosen, never remapped to newer Claude models.
+  CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP: "1",
+};
+
 function scrubCopiedSettings(directory: string) {
   const cleared = new Set<string>();
   const chosen = new Set<string>();
@@ -63,6 +78,7 @@ function scrubCopiedSettings(directory: string) {
     } catch {
       continue; // none, or damaged: Claude reports that itself
     }
+    if (record(data).promptCacheTtl !== undefined) chosen.add("promptCacheTtl");
     const block = record(record(data).env);
     const found = Object.keys(block).filter((key) =>
       CLAUDE_ROUTING.includes(key),
@@ -199,14 +215,17 @@ const adapter: Harness = {
         `cn: Cleared ${cleared.join(", ")} so Claude Code uses Concentrate.`,
       );
     const extra: Record<string, string> = {};
+    for (const [name, value] of Object.entries(GATEWAY_ENV))
+      if (env[name] === undefined && !copied.chosen.has(name))
+        extra[name] = value;
+    // The main conversation keeps its prompt cache for an hour, so a pause
+    // between turns doesn't rewrite the whole prompt.
+    if (
+      env.CLAUDE_CODE_PROMPT_CACHE_TTL === undefined &&
+      !copied.chosen.has("promptCacheTtl")
+    )
+      settings.promptCacheTtl = "1h";
     if (!claudeModel) {
-      // Non-Claude models can't load deferred tools through Concentrate, so
-      // tools such as WebSearch and MCP tools are sent up front instead.
-      if (
-        env.ENABLE_TOOL_SEARCH === undefined &&
-        !copied.chosen.has("ENABLE_TOOL_SEARCH")
-      )
-        extra.ENABLE_TOOL_SEARCH = "false";
       // Claude Code exits when --advisor meets a model without the advisor.
       if (
         hasOption(forwarded, "--advisor") &&

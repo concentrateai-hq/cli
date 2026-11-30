@@ -5,6 +5,7 @@ export interface ClaudeSettings {
     SessionEnd: { hooks: { type: "command"; command: string }[] }[];
   };
   enabledPlugins?: Record<string, boolean>;
+  promptCacheTtl?: "5m" | "1h";
   apiKeyHelper: string;
   env: Environment;
   modelPicker: {
