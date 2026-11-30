@@ -54,7 +54,7 @@ function ensureDirectory(directory: string) {
   fs.mkdirSync(directory, { mode: 0o700 });
 }
 
-function replaceFile(file: string, text: string | null, mode = 0o600) {
+export function replaceFile(file: string, text: string | null, mode = 0o600) {
   readConfigFile(file);
   if (text === null) {
     fs.rmSync(file, { force: true });

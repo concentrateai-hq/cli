@@ -6,12 +6,13 @@ import { CnError } from "../errors.js";
 import { which } from "../executables.js";
 import { isApiKey, isOpenAiModel } from "../safe.js";
 import { configDir, readJson, writeJson } from "./settings.js";
-import { parseConfig } from "./config-formats.js";
+import { parseConfig, setConfig } from "./config-formats.js";
 import {
   applyNativeSetup,
   hasNativeSetup,
   readConfigFile,
   releaseChangedSetting,
+  replaceFile,
   resetNativeSetup,
   withSetupLock,
   type ConfigPlan,
@@ -235,6 +236,51 @@ export function configureZed(
   });
 }
 
+// Model choices in Zed's agent settings name their provider. Once Reset has
+// removed the Concentrate provider, choices that still name it point at
+// nothing, so they go too. A Concentrate provider the user kept is left alone.
+const MODEL_CHOICES = [
+  "default_model",
+  "inline_assistant_model",
+  "commit_message_model",
+  "thread_summary_model",
+];
+const MODEL_LISTS = ["favorite_models", "inline_alternatives"];
+
+function dropConcentrateChoices(file: string) {
+  const text = readConfigFile(file);
+  if (text === null) return;
+  const doc = parseConfig(text, "json");
+  const models = doc.language_models;
+  const compatible = isRecord(models) ? models.openai_compatible : undefined;
+  if (isRecord(compatible) && compatible[ZED_PROVIDER] !== undefined) return;
+  const agent = doc.agent;
+  if (!isRecord(agent)) return;
+  const ours = (choice: unknown) =>
+    isRecord(choice) && choice.provider === ZED_PROVIDER;
+  let next = text;
+  const left = { ...agent };
+  for (const name of MODEL_CHOICES) {
+    if (!ours(agent[name])) continue;
+    next = setConfig(next, "json", ["agent", name], undefined);
+    delete left[name];
+  }
+  for (const name of MODEL_LISTS) {
+    const list = agent[name];
+    if (!Array.isArray(list) || !list.some(ours)) continue;
+    next = setConfig(
+      next,
+      "json",
+      ["agent", name],
+      list.filter((choice) => !ours(choice)),
+    );
+  }
+  if (next === text) return;
+  if (!Object.keys(left).length)
+    next = setConfig(next, "json", ["agent"], undefined);
+  replaceFile(file, next);
+}
+
 export function resetZed(
   env: Environment = process.env,
   platform: NodeJS.Platform = process.platform,
@@ -243,6 +289,7 @@ export function resetZed(
   return withSetupLock(setupDir(env), () => {
     releaseChangedSetting(receiptFile(env), [file], file, DEFAULT_KEY);
     const result = resetNativeSetup(receiptFile(env), [file]);
+    dropConcentrateChoices(file);
     const saved = readJson(keychainFile(env));
     if (typeof saved.server === "string") {
       if (

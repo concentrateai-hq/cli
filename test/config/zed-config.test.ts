@@ -217,7 +217,7 @@ test("Zed Configure keeps comments, other providers, and the user's default mode
   expect(zedConfigured(f.env)).toBe(false);
 });
 
-test("Zed Reset removes only cn's parts and keeps a default model the user picked since", () => {
+test("Zed Reset drops model choices that point at the removed provider", () => {
   const f = fixture('{\n  "theme": "One Dark"\n}\n');
   configureZed(ROOT, KEY, models, f.env, "darwin");
   // Zed rewrites the default model when the user picks one in the agent panel.
@@ -240,11 +240,35 @@ test("Zed Reset removes only cn's parts and keeps a default model the user picke
     preserved: [],
   });
   doc = parse(f.read());
-  expect(doc).toStrictEqual({
-    theme: "One Dark",
-    agent: { default_model: { provider: "Concentrate", model: "plain-model" } },
-  });
+  expect(doc).toStrictEqual({ theme: "One Dark" });
   expect(f.keychain()).toStrictEqual({});
+});
+
+test("Zed Reset keeps the user's other agent settings and models", () => {
+  const f = fixture('{\n  "theme": "One Dark"\n}\n');
+  configureZed(ROOT, KEY, models, f.env, "darwin");
+  const doc = parse(f.read());
+  doc.agent.default_model = { provider: "Concentrate", model: "plain-model" };
+  doc.agent.inline_assistant_model = { provider: "anthropic", model: "opus" };
+  doc.agent.commit_message_model = {
+    provider: "Concentrate",
+    model: "plain-model",
+  };
+  doc.agent.favorite_models = [
+    { provider: "Concentrate", model: "plain-model" },
+    { provider: "anthropic", model: "opus" },
+  ];
+  doc.agent.dock = "right";
+  fs.writeFileSync(f.file, JSON.stringify(doc, null, 2));
+  resetZed(f.env, "darwin");
+  expect(parse(f.read())).toStrictEqual({
+    theme: "One Dark",
+    agent: {
+      inline_assistant_model: { provider: "anthropic", model: "opus" },
+      favorite_models: [{ provider: "anthropic", model: "opus" }],
+      dock: "right",
+    },
+  });
 });
 
 test("Zed Reset leaves a keychain key the user saved in Zed before cn", () => {
