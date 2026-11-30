@@ -7,7 +7,7 @@ import { CnError } from "../errors.js";
 import { isRecord } from "../validation.js";
 import type { Environment } from "../types.js";
 
-const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
+export const literal = (value: string) => `'${value.replaceAll("'", "''")}'`;
 
 export const sqliteBinary = (env: Environment) =>
   which("sqlite3", env.PATH) || which("sqlite3", "/usr/bin:/bin");
