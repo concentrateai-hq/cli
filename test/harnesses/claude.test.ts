@@ -345,13 +345,13 @@ test("claude sends tools up front for every model unless the user chose", () => 
   expect(JSON.parse(record().args[1]).env.ENABLE_TOOL_SEARCH).toBe(undefined);
 });
 
-test("claude keeps the prompt cache stable and for an hour unless the user chose", () => {
+test("claude keeps the prompt cache reusable unless the user chose", () => {
   const { bin, env } = setup();
   const record = fakeTool(bin, "claude");
   expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
   let seen = record();
   let settings = JSON.parse(seen.args[1]);
-  expect(settings.promptCacheTtl).toBe("1h");
+  expect(settings.promptCacheTtl).toBe(undefined);
   for (const [name, value] of Object.entries({
     CLAUDE_CODE_ATTRIBUTION_HEADER: "0",
     CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "0",
@@ -365,15 +365,11 @@ test("claude keeps the prompt cache stable and for an hour unless the user chose
   fs.mkdirSync(home, { recursive: true });
   fs.writeFileSync(
     path.join(home, "settings.json"),
-    JSON.stringify({
-      promptCacheTtl: "5m",
-      env: { CLAUDE_CODE_ATTRIBUTION_HEADER: "1" },
-    }),
+    JSON.stringify({ env: { CLAUDE_CODE_ATTRIBUTION_HEADER: "1" } }),
   );
   expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
   seen = record();
   settings = JSON.parse(seen.args[1]);
-  expect(settings.promptCacheTtl).toBe(undefined);
   expect(settings.env.CLAUDE_CODE_ATTRIBUTION_HEADER).toBe(undefined);
   expect(settings.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP).toBe("1");
 });

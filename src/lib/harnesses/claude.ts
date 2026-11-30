@@ -78,7 +78,6 @@ function scrubCopiedSettings(directory: string) {
     } catch {
       continue; // none, or damaged: Claude reports that itself
     }
-    if (record(data).promptCacheTtl !== undefined) chosen.add("promptCacheTtl");
     const block = record(record(data).env);
     const found = Object.keys(block).filter((key) =>
       CLAUDE_ROUTING.includes(key),
@@ -218,13 +217,6 @@ const adapter: Harness = {
     for (const [name, value] of Object.entries(GATEWAY_ENV))
       if (env[name] === undefined && !copied.chosen.has(name))
         extra[name] = value;
-    // The main conversation keeps its prompt cache for an hour, so a pause
-    // between turns doesn't rewrite the whole prompt.
-    if (
-      env.CLAUDE_CODE_PROMPT_CACHE_TTL === undefined &&
-      !copied.chosen.has("promptCacheTtl")
-    )
-      settings.promptCacheTtl = "1h";
     if (!claudeModel) {
       // Claude Code exits when --advisor meets a model without the advisor.
       if (
