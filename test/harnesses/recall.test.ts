@@ -343,6 +343,35 @@ fs.writeFileSync(path.join(other, "events.jsonl"), JSON.stringify({ type: "sessi
   expect(r.configWritten()).toBe(false);
 });
 
+// Records the model cn passed, so tests can see whether a resume keeps its own.
+const copilotArgs = (home) => `
+if (argv[0] === "--version") process.exit(0);
+fs.writeFileSync(path.join(${JSON.stringify(home)}, "model.txt"), String(opt("--model")));`;
+
+test.each([["--continue"], ["--resume"], ["--resume=abc1234"], ["-r"]])(
+  "copilot: a resumed session keeps its own model: %s",
+  async (...forwarded) => {
+    const r = copilotRig();
+    r.tool("copilot", copilotArgs(r.env.COPILOT_HOME));
+    await r.run("copilot-cli", { forwarded });
+    const model = path.join(r.env.COPILOT_HOME, "model.txt");
+    expect(fs.readFileSync(model, "utf8")).toBe("null");
+  },
+);
+
+test("copilot: --session-id keeps the model of an existing session only", async () => {
+  const r = copilotRig();
+  r.tool("copilot", copilotArgs(r.env.COPILOT_HOME));
+  const model = path.join(r.env.COPILOT_HOME, "model.txt");
+  await r.run("copilot-cli", { forwarded: ["--session-id", "new-one"] });
+  expect(fs.readFileSync(model, "utf8")).not.toBe("null");
+  const saved = path.join(r.env.COPILOT_HOME, "session-state", "old-one");
+  fs.mkdirSync(saved, { recursive: true });
+  fs.writeFileSync(path.join(saved, "events.jsonl"), "{}\n");
+  await r.run("copilot-cli", { forwarded: ["--session-id", "old-one"] });
+  expect(fs.readFileSync(model, "utf8")).toBe("null");
+});
+
 test.each([["--continue"], ["--resume=abc1234"], ["--session-id", "abc"]])(
   "copilot: nothing is remembered for a resumed session: %s",
   async (...forwarded) => {

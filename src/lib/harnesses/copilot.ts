@@ -10,7 +10,7 @@ import {
   copilotModelRef,
   launchProviders,
 } from "../config/copilot-cli-config.js";
-import { hasOption } from "../sessions.js";
+import { hasOption, optionValue } from "../sessions.js";
 import type { Environment, Harness, McpServers } from "../types.js";
 import { record } from "../validation.js";
 import { configDocument } from "./app-headers.js";
@@ -65,6 +65,20 @@ function mcpArgs(mcp: McpServers, env: Environment) {
 
 const RESUMES = ["--continue", "-r", "--resume", "--session-id", "--connect"];
 
+// A resumed session keeps the model it was using, as in plain Copilot.
+// --session-id can also name a new session, which starts on cn's model.
+function resumesExisting(forwarded: string[], env: Environment) {
+  if (hasOption(forwarded, "--continue", "-r", "--resume", "--connect"))
+    return true;
+  const id = optionValue(forwarded, "--session-id");
+  return Boolean(
+    id &&
+    regularFile(
+      path.join(copilotHome(env), "session-state", id, "events.jsonl"),
+    ),
+  );
+}
+
 // Copilot records each model switch, as provider/model, in the session's event
 // log. Only a switch to a Concentrate provider counts; GitHub's models do not.
 function recallCopilotModel(env: Environment, sessionId: string) {
@@ -115,7 +129,7 @@ const adapter: Harness = {
       );
       return {
         args: [
-          ...(hasOption(forwarded, "--model")
+          ...(hasOption(forwarded, "--model") || resumesExisting(forwarded, env)
             ? []
             : ["--model", copilotModelRef(model)]),
           ...(sessionId ? ["--session-id", sessionId] : []),
