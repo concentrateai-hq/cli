@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `cn claude` copies the MCP server sign-ins you made in plain `claude`, so
+  servers like Linear or Notion no longer ask you to sign in again. Your
+  claude.ai login is never copied.
 - `cn claude` shares skills, plugins, commands, agents, `CLAUDE.md` and other
   customizations with your Claude folder, so what you add under `cn claude` is
   in plain `claude` too. Settings sync both ways as well, so a plugin enabled

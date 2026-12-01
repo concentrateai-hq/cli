@@ -70,7 +70,11 @@ choice and `cn claude`'s own connection settings (API key helper, model list,
 and `ANTHROPIC_*` and other routing variables in `env`) stay separate on each
 side. With Claude sync off, changes in your settings reach `cn claude`, and
 nothing is written back. Sign-ins and MCP server approvals made under
-`cn claude` last between launches. Model changes inside `cn claude` do not
+`cn claude` last between launches. Each launch also copies the MCP server
+sign-ins you made in plain `claude` (servers such as Linear or Notion that sign
+in with OAuth), so they don't ask you to sign in again. The copy goes one way,
+and a sign-in that expires later in cn's profile is kept. Model changes inside
+`cn claude` do not
 change the default model in your ordinary Claude user settings. Claude itself
 chooses how to restore a session's last model when you later resume it normally;
 if it does not recognize that model, it falls back to its normal default.
