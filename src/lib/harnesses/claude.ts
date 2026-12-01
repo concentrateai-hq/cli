@@ -100,6 +100,26 @@ function scrubCopiedSettings(directory: string) {
   return { cleared, chosen };
 }
 
+// Routing set in the user's own Claude settings never reaches cn's copy, but
+// it is still worth naming. These files are only read.
+function routingInUserSettings(env: Environment) {
+  const directory =
+    env.CLAUDE_CONFIG_DIR || path.join(env.HOME || os.homedir(), ".claude");
+  const found = new Set<string>();
+  for (const name of ["settings.json", "settings.local.json"]) {
+    let data: unknown;
+    try {
+      data = JSON.parse(fs.readFileSync(path.join(directory, name), "utf8"));
+    } catch {
+      continue;
+    }
+    const block = record(record(data).env);
+    for (const key of CLAUDE_ROUTING)
+      if (typeof block[key] === "string" && block[key] !== "") found.add(key);
+  }
+  return found;
+}
+
 // Claude names each transcript after its session ID, under a per-directory folder.
 function recallClaudeModel({
   env,
@@ -213,9 +233,11 @@ const adapter: Harness = {
     } catch {
       // Best effort: a later launch tries again.
     }
+    const userRouting = routingInUserSettings(env);
     const cleared = CLAUDE_ROUTING.filter(
       (name) =>
-        !QUIET_CLEARED.has(name) && (env[name] || copied.cleared.has(name)),
+        !QUIET_CLEARED.has(name) &&
+        (env[name] || copied.cleared.has(name) || userRouting.has(name)),
     );
     if (cleared.length)
       console.error(
