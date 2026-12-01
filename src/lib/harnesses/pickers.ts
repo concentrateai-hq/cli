@@ -409,8 +409,7 @@ export function writeCodexCatalog(
   const entries = models.map((item, index) => {
     const efforts = modelEfforts(item) ?? [];
     const context = positiveTokens(item.context) ?? template.context_window;
-    return {
-      ...template,
+    const listing = {
       slug: item.id,
       display_name: item.name,
       description: "Concentrate AI model",
@@ -423,6 +422,19 @@ export function writeCodexCatalog(
         effort,
         description: `${effort} reasoning effort`,
       })),
+      input_modalities: item.image ? ["text", "image"] : ["text"],
+      context_window: context,
+      max_context_window: context,
+    };
+    // A model Codex ships keeps Codex's own settings, including loading tools
+    // on demand, so requests don't carry every MCP and app tool each turn.
+    const own = templates.find(
+      (entry) => entry.slug === item.id.split("/").pop(),
+    );
+    if (own) return { ...own, ...listing };
+    return {
+      ...template,
+      ...listing,
       comp_hash: null,
       use_responses_lite: false,
       supports_search_tool: false,
@@ -441,9 +453,6 @@ export function writeCodexCatalog(
             },
           }
         : {}),
-      input_modalities: item.image ? ["text", "image"] : ["text"],
-      context_window: context,
-      max_context_window: context,
       supports_experimental_context: false,
     };
   });
