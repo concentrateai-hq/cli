@@ -25,6 +25,8 @@
   model that supports tool calls, with prompt caching on (including Claude).
   On macOS the key is saved in the keychain for Zed. `cn reset zed` removes
   it.
+- `cn copilot` remembers a model you switch to inside Copilot for next time,
+  and resuming a session (`--continue`, `--resume`) keeps that session's model.
 - `cn claude` keeps WebSearch and MCP tools working with non-Claude models,
   including after a `/model` switch, and runs auto mode checks on the model
   you're using. It also handles `--advisor`, `--bg` and sign-in-only flags,
