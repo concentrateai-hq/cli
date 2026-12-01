@@ -7,7 +7,7 @@ import path from "node:path";
 
 import { isRecord, errorCode, errorMessage, record } from "../validation.js";
 import { CnError } from "../errors.js";
-import { isApiKey, isModelId, isOpenAiModel } from "../safe.js";
+import { isApiKey, isCodexModel, isModelId } from "../safe.js";
 
 export const DEFAULT_MODELS = Object.freeze<Preferences>({
   claude: "claude-sonnet-5-5",
@@ -141,10 +141,10 @@ export function readPreferences(env: Environment = process.env) {
     models[id] = newestInTier(TIERS[id], cached) ?? models[id];
     const value =
       typeof configured[id] === "string" ? configured[id].trim() : "";
-    // Codex is limited to OpenAI models; anything else falls back to the default.
+    // Codex is limited to newer GPT models; anything else falls back to the default.
     if (
       isModelId(value) &&
-      (id !== "codex" || isOpenAiModel(value)) &&
+      (id !== "codex" || isCodexModel(value)) &&
       (!covered || covered.has(value))
     )
       models[id] = value;

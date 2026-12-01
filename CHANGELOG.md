@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `cn codex` offers GPT-5.6 and newer models for now. They load MCP and app
+  tools on demand, so requests stay small and replies start sooner.
 - `cn claude` copies the MCP server sign-ins you made in plain `claude`, so
   servers like Linear or Notion no longer ask you to sign in again. Your
   claude.ai login is never copied.

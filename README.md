@@ -1,7 +1,8 @@
 # Concentrate CLI
 
 > **Beta.** `cn` is under active development. Expect rough edges, and please
-> report anything that doesn't work. Codex currently supports OpenAI models only.
+> report anything that doesn't work. Codex currently supports GPT-5.6 and newer
+> models.
 
 Use one Concentrate API key with your favorite coding tools. `cn` launches them
 through Concentrate so your model access and usage stay in one place, and you
@@ -18,7 +19,7 @@ and the coding tools you want to use installed on your `PATH`.
 | OpenCode                     | Works                                                     |
 | Pi                           | Works                                                     |
 | GitHub Copilot CLI           | Works. Run `cn copilot`.                                  |
-| Codex                        | OpenAI models only for now. More models coming soon.      |
+| Codex                        | GPT-5.6 and newer models for now. More coming soon.       |
 | Cursor (desktop)             | Work in progress. Set up with `cn configure cursor`.      |
 | GitHub Copilot app (desktop) | Works (macOS). Set up with `cn configure copilot-app`.    |
 | Zed                          | Works. Set up with `cn configure zed`.                    |
@@ -96,7 +97,7 @@ while you run through `cn`.
 
 ## Codex
 
-- Works with OpenAI models for now. More models are coming soon.
+- Works with GPT-5.6 and newer models for now. More models are coming soon.
 - The default model is the newest GPT Terra model. Pick another with `cn model codex`.
 - Conversations you start with `cn codex` can be reopened with plain `codex resume`.
   `cn` offers to set that up the first time you run it. It doesn't change your

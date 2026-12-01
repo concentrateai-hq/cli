@@ -25,7 +25,7 @@ import { refreshConfiguredTools } from "../../dist/lib/cli/update.js";
 import { fakeTool, tempDir, runCn } from "../helpers.js";
 import { pathToFileURL } from "node:url";
 
-const models = ["gpt-small", "gpt-large"].map((id, index) =>
+const models = ["gpt-6-small", "gpt-6-large"].map((id, index) =>
   summarize({
     id,
     name: id,
@@ -67,10 +67,10 @@ function fixture() {
   writeKey("sk-native-test", env);
   writePreferences(
     {
-      claude: "gpt-small",
-      codex: "gpt-small",
-      opencode: "gpt-small",
-      pi: "gpt-small",
+      claude: "gpt-6-small",
+      codex: "gpt-6-small",
+      opencode: "gpt-6-small",
+      pi: "gpt-6-small",
     },
     env,
   );
@@ -187,7 +187,7 @@ test("codex: Reset preserves user edits and restores fields cn still owns", asyn
     files.settings,
     fs
       .readFileSync(files.settings, "utf8")
-      .replace('model = "gpt-small"', 'model = "user-selected"') +
+      .replace('model = "gpt-6-small"', 'model = "user-selected"') +
       "\n[custom]\nkeep = true\n",
   );
   await expect(configureTool("codex", env)).rejects.toThrow(
@@ -245,8 +245,8 @@ test("Claude installs a persistent capability plugin; Pi and OpenCode keep conte
   const limits = await import(
     pathToFileURL(path.join(plugin, "hooks", "limits.mjs"))
   );
-  expect(limits.limits["gpt-small"]).toBe(models[0].context);
-  expect(limits.limits["gpt-large"]).toBe(models[1].context);
+  expect(limits.limits["gpt-6-small"]).toBe(models[0].context);
+  expect(limits.limits["gpt-6-large"]).toBe(models[1].context);
   const settings = JSON.parse(
     fs.readFileSync(toolConfigPaths("claude", env).settings, "utf8"),
   );
@@ -264,10 +264,10 @@ test("Claude installs a persistent capability plugin; Pi and OpenCode keep conte
   const oc = JSON.parse(
     fs.readFileSync(toolConfigPaths("opencode", env).settings, "utf8"),
   );
-  expect(oc.provider.concentrate.models["gpt-small"].limit.context).toBe(
+  expect(oc.provider.concentrate.models["gpt-6-small"].limit.context).toBe(
     models[0].context,
   );
-  expect(oc.provider.concentrate.models["gpt-small"].limit.output).toBe(
+  expect(oc.provider.concentrate.models["gpt-6-small"].limit.output).toBe(
     models[0].output,
   );
   const authFile = toolConfigPaths("opencode", env).catalog;
@@ -353,12 +353,12 @@ test("saved-key rotation updates OpenCode’s private credential file and Logout
 test("changing a default also updates an already configured native tool", async () => {
   const env = fixture();
   await configureTool("pi", env);
-  const result = runCn(["model", "pi", "gpt-large"], { env });
+  const result = runCn(["model", "pi", "gpt-6-large"], { env });
   expect(result.status, result.stderr).toBe(0);
   expect(
     JSON.parse(fs.readFileSync(toolConfigPaths("pi", env).settings))
       .defaultModel,
-  ).toBe("gpt-large");
+  ).toBe("gpt-6-large");
 });
 
 test("global Reset restores native tools before deleting cn credentials", async () => {
