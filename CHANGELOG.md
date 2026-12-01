@@ -25,6 +25,10 @@
   model that supports tool calls, with prompt caching on (including Claude).
   On macOS the key is saved in the keychain for Zed. `cn reset zed` removes
   it.
+- `cn claude` keeps WebSearch and MCP tools working with non-Claude models,
+  including after a `/model` switch, and runs auto mode checks on the model
+  you're using. It also handles `--advisor`, `--bg` and sign-in-only flags,
+  and keeps the prompt cache reusable across requests.
 - `cn codex resume` can continue a conversation started in plain `codex` (for
   example after reaching your ChatGPT usage limit). cn moves it to Concentrate
   first, removing encrypted reasoning that only your ChatGPT login can read,

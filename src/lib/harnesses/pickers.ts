@@ -56,15 +56,50 @@ function claudeModelOptions(selected: string, models: Model[]) {
 // routing switch there and supplies its key only through a helper that reads it
 // from the child's environment. The key itself never appears in argv or on disk.
 export const CLAUDE_KEY_VAR = "CN_CLAUDE_KEY";
+// Names Claude Code (2.1.332) reads to pick another provider, endpoint or
+// sign-in. An empty value reads as unset for each of these.
 export const CLAUDE_BLANKED = [
   "ANTHROPIC_API_KEY",
   "ANTHROPIC_AUTH_TOKEN",
   "ANTHROPIC_CUSTOM_HEADERS",
   "CLAUDE_CODE_OAUTH_TOKEN",
+  "CLAUDE_CODE_OAUTH_REFRESH_TOKEN",
   "CLAUDE_CODE_USE_BEDROCK",
   "CLAUDE_CODE_USE_VERTEX",
   "CLAUDE_CODE_USE_FOUNDRY",
+  "CLAUDE_CODE_USE_ANTHROPIC_AWS",
+  "CLAUDE_CODE_USE_ANTHROPIC_GOOGLE_CLOUD",
+  "CLAUDE_CODE_USE_MANTLE",
+  "CLAUDE_CODE_USE_GATEWAY",
+  "ANTHROPIC_BEDROCK_BASE_URL",
+  "ANTHROPIC_VERTEX_BASE_URL",
+  "ANTHROPIC_FOUNDRY_BASE_URL",
+  "ANTHROPIC_AWS_BASE_URL",
+  "ANTHROPIC_GOOGLE_CLOUD_BASE_URL",
+  "ANTHROPIC_BEDROCK_MANTLE_BASE_URL",
+  "AWS_BEARER_TOKEN_BEDROCK",
+  "ANTHROPIC_FOUNDRY_API_KEY",
+  "ANTHROPIC_FOUNDRY_AUTH_TOKEN",
+  "ANTHROPIC_AWS_API_KEY",
+  "CLAUDE_CODE_SKIP_BEDROCK_AUTH",
+  "CLAUDE_CODE_SKIP_VERTEX_AUTH",
+  "CLAUDE_CODE_SKIP_FOUNDRY_AUTH",
+  "CLAUDE_CODE_SKIP_ANTHROPIC_AWS_AUTH",
+  "CLAUDE_CODE_SKIP_ANTHROPIC_GOOGLE_CLOUD_AUTH",
+  "CLAUDE_CODE_SKIP_MANTLE_AUTH",
 ];
+// These count as set even when empty, so they are removed, never blanked.
+export const CLAUDE_REMOVED = [
+  "_CLAUDE_CODE_ASSUME_FIRST_PARTY_BASE_URL",
+  "ANTHROPIC_UNIX_SOCKET",
+  "ANTHROPIC_PROFILE",
+  "ANTHROPIC_IDENTITY_TOKEN",
+  "ANTHROPIC_IDENTITY_TOKEN_FILE",
+  "ANTHROPIC_FEDERATION_RULE_ID",
+  "CLAUDE_CODE_PROVIDER_MANAGED_BY_HOST",
+  "CLAUDE_CODE_HOST_AUTH_ENV_VAR",
+];
+export const CLAUDE_ROUTING = [...CLAUDE_BLANKED, ...CLAUDE_REMOVED];
 
 export function claudeSettings(
   apiRoot: string,
@@ -76,7 +111,9 @@ export function claudeSettings(
     env: {
       ...Object.fromEntries(CLAUDE_BLANKED.map((name) => [name, ""])),
       ANTHROPIC_BASE_URL: apiRoot,
-      ANTHROPIC_MODEL: model,
+      // --model picks the model. A set ANTHROPIC_MODEL would make /model warn
+      // that new sessions ignore the switch, which is not true under cn.
+      ANTHROPIC_MODEL: "",
     },
     modelPicker: {
       replaceBuiltInOptions: true,
