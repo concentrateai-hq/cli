@@ -2,9 +2,18 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { configDir, writeJson } from "../config/settings.js";
+import { configDir, readClaudeSync, writeJson } from "../config/settings.js";
+import {
+  SHARED_DIRS,
+  SHARED_FILES,
+  copyShared,
+  fixPluginPaths,
+  linkShared,
+  removeStale,
+} from "./claude-share.js";
+import { SETTINGS_FILES, syncSettings } from "./claude-settings.js";
 import type { Environment, McpServers } from "../types.js";
-import { errorCode, isRecord, record } from "../validation.js";
+import { isRecord, record } from "../validation.js";
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
@@ -108,23 +117,6 @@ function carryApprovals(
   state.projects = projects;
 }
 
-// Claude saves the theme picked in its welcome to settings.json. Keep it when
-// the user's own settings choose none, so the theme picker does not return.
-function keepTheme(file: string, previous: string | null) {
-  const theme = previous ? record(readQuietly(previous)).theme : undefined;
-  if (typeof theme !== "string") return;
-  let settings: unknown = {};
-  if (fs.existsSync(file)) {
-    settings = readQuietly(file);
-    if (!isRecord(settings) || "theme" in settings) return; // leave it as is
-  }
-  fs.writeFileSync(
-    file,
-    JSON.stringify({ ...record(settings), theme }, null, 2) + "\n",
-    { mode: 0o600 },
-  );
-}
-
 export const claudeProfileDir = (env: Environment) =>
   path.join(configDir(env), "claude-profile");
 
@@ -132,8 +124,11 @@ export const claudeProfileDir = (env: Environment) =>
 // --settings, so cn keeps its own permanent profile; sign-ins made there last.
 export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
   const home = env.HOME || os.homedir();
-  const source = env.CLAUDE_CONFIG_DIR || path.join(home, ".claude");
+  const source = path.resolve(
+    env.CLAUDE_CONFIG_DIR || path.join(home, ".claude"),
+  );
   const directory = claudeProfileDir(env);
+  const sync = readClaudeSync(env);
   const scratch = (name: string) =>
     path.join(directory, `.${name}.cn-${randomBytes(6).toString("hex")}`);
   const ended = path.join(
@@ -142,46 +137,54 @@ export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
   );
   // Old copies are deleted at exit, not at launch, to keep startup fast.
   const old: string[] = [];
+  const sharing = {
+    directory,
+    source,
+    backups: path.join(configDir(env), "claude-profile-backups"),
+    scratch,
+    old,
+  };
+  // On, settings sync both ways, except each side's model and connection
+  // (see claude-settings.ts). Off, the user's changes reach cn's copy only.
+  const recordFile = path.join(configDir(env), "claude-user-settings.json");
+  const syncAllSettings = (launching: boolean) => {
+    const had = record(readQuietly(recordFile));
+    const synced = { ...record(had.synced) };
+    const next: Record<string, unknown> = { ...had, synced };
+    for (const name of SETTINGS_FILES) {
+      const base = syncSettings(
+        sharing,
+        name,
+        { base: synced[name], legacy: had[name] },
+        { writeUser: sync, warn: launching },
+      );
+      if (base === undefined) continue;
+      synced[name] = base;
+      delete next[name]; // the record of older versions
+    }
+    writeJson(recordFile, next);
+  };
   const cleanup = () => {
     for (const file of [ended, ...old])
       fs.rmSync(file, { recursive: true, force: true });
+    if (!sync) return;
+    try {
+      fixPluginPaths(directory, source); // so plain claude finds them now
+      syncAllSettings(false);
+    } catch {
+      // done at the next launch
+    }
   };
-  let previousSettings: string | null = null;
   try {
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
-    // Copy user customizations rather than linking their writable settings. Do
-    // not copy credentials: this profile authenticates with cn's key helper.
-    for (const name of [
-      "settings.json",
-      "settings.local.json",
-      "CLAUDE.md",
-      "keybindings.json",
-      "plugins",
-      "skills",
-      "commands",
-      "agents",
-      "hooks",
-      "rules",
-      "output-styles",
-      "workflows",
-      "themes",
-    ]) {
-      const from = path.join(source, name);
-      const to = path.join(directory, name);
-      const aside = scratch(name);
-      try {
-        fs.renameSync(to, aside);
-        old.push(aside);
-        if (name === "settings.json") previousSettings = aside;
-      } catch (error) {
-        if (errorCode(error) !== "ENOENT") throw error;
-      }
-      if (fs.existsSync(from)) {
-        if (fs.statSync(from).isFile()) fs.copyFileSync(from, to);
-        else fs.cpSync(from, to, { recursive: true, verbatimSymlinks: true });
-      }
-    }
-    keepTheme(path.join(directory, "settings.json"), previousSettings);
+    removeStale(directory);
+    // On, customizations are shared through links, so what is installed or
+    // edited under cn is in the user's own setup too. Off, cn keeps its own
+    // copy: the user's new things are added, and cn's own stay.
+    for (const name of [...SHARED_DIRS, ...SHARED_FILES])
+      (sync ? linkShared : copyShared)(sharing, name);
+    if (sync) fixPluginPaths(directory, source);
+    syncAllSettings(true);
     // An explicit CLAUDE_CONFIG_DIR moves Claude's global state file into it.
     const global = env.CLAUDE_CONFIG_DIR
       ? path.join(source, ".claude.json")
@@ -217,7 +220,7 @@ export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
     } else {
       fs.copyFileSync(global, profileState); // left damaged, as Claude would see it
     }
-    const projects = path.resolve(source, "projects");
+    const projects = path.join(source, "projects");
     fs.mkdirSync(projects, { recursive: true, mode: 0o700 });
     const link = path.join(directory, "projects");
     const relink = scratch("projects");
