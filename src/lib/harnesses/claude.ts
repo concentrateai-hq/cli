@@ -9,6 +9,7 @@ import {
   prepareClaudeContext,
   pruneBackgroundContexts,
 } from "../claude/claude-context.js";
+import { copyMcpLogins } from "../claude/claude-mcp-logins.js";
 import { prepareClaudeProfile } from "../claude/claude-profile.js";
 import { repairClaudeSessions } from "../claude/claude-session-repair.js";
 import { API_ROOT } from "../catalog.js";
@@ -237,6 +238,8 @@ const adapter: Harness = {
       }
     }
     Object.assign(settings.env, extra);
+    const loginsNote = copyMcpLogins(env, profile.directory);
+    if (loginsNote) console.error(loginsNote);
     settings.hooks = {
       SessionEnd: [{ hooks: [{ type: "command", command: profile.endHook }] }],
     };
