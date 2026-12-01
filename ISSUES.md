@@ -103,10 +103,10 @@ Run `codex` for your subscription and `cn codex` for Concentrate. `cn` does not
 change your Codex login or default.
 
 **`Cannot change this thread's model provider from openai to concentrate on resume`**
-Newer Codex versions won't move a conversation you started in plain `codex`
-(on your ChatGPT login) over to Concentrate. Continue it with plain `codex`, or
-start a new one with `cn codex`. Conversations started with `cn codex` resume
-normally. A fix is planned.
+Codex won't move a conversation to another provider by itself. Resume it with
+`cn codex resume <session-id>`, which moves it to Concentrate first (see
+[usage](docs/usage.md#resume-a-conversation)). `cn reset codex` moves it back to
+plain `codex`.
 
 **`cn codex` is slow to answer**
 If your Codex is signed in with a ChatGPT account that has apps connected,

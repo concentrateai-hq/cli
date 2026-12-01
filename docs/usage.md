@@ -101,13 +101,19 @@ through `cn`. It adds only that provider: your default model and login are
 unchanged, and `cn reset codex` removes it. If you decline, resume with
 `cn codex resume <session-id>`.
 
+Codex only resumes a conversation with the provider that started it. When
+`cn codex resume` opens one started in plain `codex`, cn first moves it to
+Concentrate and says so. Encrypted reasoning and compacted history from your
+ChatGPT login can't be read through Concentrate, so cn removes them (a
+compacted summary becomes a short note); the rest of the conversation is kept.
+cn saves a backup first, and `cn reset codex` moves the conversation back.
+
 `cn codex` starts Codex with `--no-daemon` (when your Codex supports it), so its
 shared background server does not report a closed conversation as open elsewhere.
 cn does not close other Codex sessions or change your login.
 
 You can resume a locally saved conversation after reaching a subscription's
-usage limit (except Codex for now: newer Codex versions won't move a
-subscription conversation to Concentrate; see [known issues](../ISSUES.md#codex)). New model requests use your Concentrate API key and API billing;
+usage limit. New model requests use your Concentrate API key and API billing;
 your subscription login stays saved. Resuming sends the conversation context
 needed for the next request through Concentrate. This continues a session in
 the same agent; it does not transfer conversations between different agents.

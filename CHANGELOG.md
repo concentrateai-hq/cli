@@ -23,6 +23,10 @@
   model that supports tool calls, with prompt caching on (including Claude).
   On macOS the key is saved in the keychain for Zed. `cn reset zed` removes
   it.
+- `cn codex resume` can continue a conversation started in plain `codex` (for
+  example after reaching your ChatGPT usage limit). cn moves it to Concentrate
+  first, removing encrypted reasoning that only your ChatGPT login can read,
+  and keeps a backup. `cn reset codex` moves it back.
 
 ## 0.1.6 (2026-11-22)
 
