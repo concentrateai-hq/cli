@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- `cn codex` loads MCP and app tools on demand with the GPT models Codex
+  ships, so requests stay small and replies start sooner.
 - GitHub Copilot CLI support. `cn copilot` starts Copilot CLI on Concentrate,
   and `cn configure copilot-cli` makes plain `copilot` list Concentrate models.
   Claude models use the Anthropic API there, so they're cached.
