@@ -6,6 +6,7 @@
   - The same names are blanked in the settings `cn` passes, which outrank your own settings files.
   - The key arrives only through an `apiKeyHelper` that reads it from the child's environment. This means your own `apiKeyHelper` or settings `env` block can't send another credential to Concentrate.
   - A login made with `/login` inside `cn claude` is never used: `cn`'s `apiKeyHelper` outranks it.
+- **MCP sign-ins** made in plain `claude` are copied into `cn`'s Claude profile at each launch, one way. Only MCP server sign-ins and their client secrets are copied, never your claude.ai login or anything else. On macOS they go into the profile's own keychain item through `security` on stdin, never in argv; elsewhere into the profile's `.credentials.json` (mode `0600`). A sign-in too long to pass on stdin is left out, and cn says so.
 - **The model catalog is untrusted input.** Names are stripped of terminal control characters (no escape-sequence injection), and IDs that could pass for a command-line flag are dropped.
 - **Remembering a model** only reads the session `cn` started:
   - Claude gets a pinned session ID. Pi owns its session IDs and cn does not read them to remember models.

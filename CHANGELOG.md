@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- `cn claude` copies the MCP server sign-ins you made in plain `claude`, so
+  servers like Linear or Notion no longer ask you to sign in again. Your
+  claude.ai login is never copied.
 - GitHub Copilot CLI support. `cn copilot` starts Copilot CLI on Concentrate,
   and `cn configure copilot-cli` makes plain `copilot` list Concentrate models.
   Claude models use the Anthropic API there, so they're cached.
