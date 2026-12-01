@@ -85,7 +85,9 @@ while you run through `cn`.
   switch models inside the session.
 - Skills, plugins, `CLAUDE.md` and other customizations are shared with your
   Claude folder, so what you add under `cn claude` is there in plain `claude`
-  too. `cn claude-sync off` keeps `cn claude`'s changes to itself instead.
+  too. `cn claude-sync off` gives `cn claude` its own copy instead: new things
+  from your Claude setup are added, and what you add under `cn claude` stays
+  there.
 - Claude.ai connectors belong to a subscription login, so they are turned off
   while you run through `cn`.
 - Claude Code's cost estimates (`/cost`, the status line) use its own price list,

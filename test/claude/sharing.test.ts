@@ -304,6 +304,144 @@ test("turning Claude sync back on shares again, carrying what cn's copy added", 
   ).toEqual(["user memory"]);
 });
 
+// Every file under a folder, with its contents, to tell it was not changed.
+const snapshot = (dir: string): Record<string, string> =>
+  Object.fromEntries(
+    fs
+      .readdirSync(dir, { recursive: true, encoding: "utf8" })
+      .filter((name) => fs.lstatSync(path.join(dir, name)).isFile())
+      .map((name) => [name, read(path.join(dir, name))]),
+  );
+
+test("with Claude sync off, what is added under cn stays across launches", () => {
+  const { source, env, profile } = setup("cn-share-off-keep-");
+  write(path.join(source, "skills", "mine", "SKILL.md"), "mine");
+  write(path.join(source, "CLAUDE.md"), "user memory");
+  past(path.join(source, "CLAUDE.md"), 60);
+  setSync(env, false);
+  launch(env);
+  write(path.join(profile, "skills", "cn-only", "SKILL.md"), "cn");
+  write(path.join(profile, "agents", "helper.md"), "agent");
+  write(path.join(profile, "commands", "go.md"), "command");
+  fs.writeFileSync(path.join(profile, "CLAUDE.md"), "cn memory");
+  for (let i = 0; i < 2; i++) launch(env);
+  expect(read(path.join(profile, "skills", "cn-only", "SKILL.md"))).toBe("cn");
+  expect(read(path.join(profile, "agents", "helper.md"))).toBe("agent");
+  expect(read(path.join(profile, "commands", "go.md"))).toBe("command");
+  expect(read(path.join(profile, "CLAUDE.md"))).toBe("cn memory");
+  expect(read(path.join(profile, "skills", "mine", "SKILL.md"))).toBe("mine");
+  expect(fs.existsSync(path.join(source, "skills", "cn-only"))).toBe(false);
+  expect(read(path.join(source, "CLAUDE.md"))).toBe("user memory");
+});
+
+test("with Claude sync off, new and changed things in the user's folder are added", () => {
+  const { source, env, profile, backups } = setup("cn-share-off-add-");
+  write(path.join(source, "skills", "mine", "SKILL.md"), "mine");
+  write(path.join(source, "CLAUDE.md"), "user memory");
+  setSync(env, false);
+  launch(env);
+  write(path.join(profile, "skills", "cn-only", "SKILL.md"), "cn");
+  fs.writeFileSync(path.join(profile, "CLAUDE.md"), "cn memory");
+  past(path.join(profile, "CLAUDE.md"), 60);
+  past(path.join(profile, "skills", "mine", "SKILL.md"), 60);
+  write(path.join(source, "skills", "later", "SKILL.md"), "later");
+  write(path.join(source, "skills", "mine", "SKILL.md"), "mine, edited");
+  write(path.join(source, "CLAUDE.md"), "user memory, edited");
+  launch(env);
+  expect(read(path.join(profile, "skills", "later", "SKILL.md"))).toBe("later");
+  expect(read(path.join(profile, "skills", "mine", "SKILL.md"))).toBe(
+    "mine, edited",
+  );
+  expect(read(path.join(profile, "skills", "cn-only", "SKILL.md"))).toBe("cn");
+  // The newer memory file wins; cn's older one is kept as a backup.
+  expect(read(path.join(profile, "CLAUDE.md"))).toBe("user memory, edited");
+  expect(
+    fs.readdirSync(backups).map((name) => read(path.join(backups, name))),
+  ).toStrictEqual(["cn memory"]);
+});
+
+test("with Claude sync off, nothing is written to the user's folder", () => {
+  const { root, source, env, profile } = setup("cn-share-off-readonly-");
+  write(path.join(source, "skills", "mine", "SKILL.md"), "mine");
+  write(path.join(source, "CLAUDE.md"), "user memory");
+  write(path.join(source, "keybindings.json"), "{}");
+  write(path.join(source, "settings.json"), {
+    enabledPlugins: { "mine@m": true },
+  });
+  write(path.join(source, "plugins", "installed_plugins.json"), {
+    version: 2,
+    plugins: { "mine@m": [{ installPath: "/user/mine" }] },
+  });
+  write(path.join(root, "dotfiles", "agents", "a.md"), "agent");
+  fs.symlinkSync(
+    path.join(root, "dotfiles", "agents"),
+    path.join(source, "agents"),
+  );
+  fs.mkdirSync(path.join(source, "projects"));
+  past(path.join(source, "CLAUDE.md"), 60);
+  const before = snapshot(root);
+  setSync(env, false);
+  launch(env);
+  // What Claude saves when things are added under cn.
+  write(path.join(profile, "skills", "cn-only", "SKILL.md"), "cn");
+  write(path.join(profile, "agents", "b.md"), "cn agent");
+  fs.writeFileSync(path.join(profile, "CLAUDE.md"), "cn memory");
+  write(path.join(profile, "plugins", "installed_plugins.json"), {
+    version: 2,
+    plugins: {
+      "mine@m": [{ installPath: "/user/mine" }],
+      "tool@m": [{ installPath: path.join(profile, "plugins", "tool") }],
+    },
+  });
+  write(path.join(profile, "settings.json"), {
+    enabledPlugins: { "mine@m": true, "tool@m": true },
+  });
+  for (let i = 0; i < 2; i++) launch(env);
+  const after = snapshot(root);
+  for (const [name, value] of Object.entries(before))
+    expect(after[name]).toBe(value);
+  expect(
+    Object.keys(after).filter(
+      (name) =>
+        !(name in before) &&
+        (name.startsWith("claude/") || name.startsWith("dotfiles/")),
+    ),
+  ).toStrictEqual([]);
+  // A plugin installed under cn stays installed and enabled there.
+  expect(
+    Object.keys(
+      readJson(path.join(profile, "plugins", "installed_plugins.json")).plugins,
+    ).sort(),
+  ).toStrictEqual(["mine@m", "tool@m"]);
+  expect(
+    readJson(path.join(profile, "settings.json")).enabledPlugins,
+  ).toStrictEqual({ "tool@m": true, "mine@m": true });
+});
+
+test("with Claude sync off, a plugin installed later in the user's folder is added to cn's", () => {
+  const { source, env, profile } = setup("cn-share-off-registry-");
+  const registry = (dir: string) =>
+    path.join(dir, "plugins", "installed_plugins.json");
+  write(registry(source), { version: 2, plugins: { "a@m": [{ v: 1 }] } });
+  setSync(env, false);
+  launch(env);
+  write(registry(profile), {
+    version: 2,
+    plugins: { "a@m": [{ v: 1 }], "cn@m": [{ v: 1 }] },
+  });
+  past(registry(profile), 60);
+  write(registry(source), {
+    version: 2,
+    plugins: { "a@m": [{ v: 2 }], "b@m": [{ v: 1 }] },
+  });
+  launch(env);
+  expect(readJson(registry(profile)).plugins).toStrictEqual({
+    "a@m": [{ v: 2 }],
+    "b@m": [{ v: 1 }],
+    "cn@m": [{ v: 1 }],
+  });
+});
+
 test("Claude sync is on by default", () => {
   const { env, profile } = setup("cn-share-default-");
   launch(env);

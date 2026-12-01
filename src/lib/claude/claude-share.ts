@@ -216,6 +216,97 @@ export function linkShared(sharing: Sharing, name: string) {
   }
 }
 
+// Copies a file in one step, so another launch never sees half of it.
+function copyAtomic(from: string, to: string) {
+  const temporary = path.join(
+    path.dirname(to),
+    `.${path.basename(to)}.cn-${randomBytes(6).toString("hex")}`,
+  );
+  try {
+    fs.copyFileSync(from, temporary);
+    fs.renameSync(temporary, to);
+  } catch (error) {
+    fs.rmSync(temporary, { force: true });
+    throw error;
+  }
+}
+
+// Brings what the user's folder has into cn's own copy. What the copy lacks is
+// added and what only the copy has is kept. For a file in both, the newer one
+// wins; plugin registries keep the entries of both, the newer file's first.
+// Only the copy is written to.
+function addNewer(
+  sharing: Sharing,
+  from: string,
+  to: string,
+  name: string | null,
+) {
+  const theirs = fs.lstatSync(from);
+  const mine = lstat(to);
+  if (!mine) {
+    try {
+      if (theirs.isSymbolicLink()) fs.symlinkSync(fs.readlinkSync(from), to);
+      else if (theirs.isDirectory())
+        fs.cpSync(from, to, {
+          recursive: true,
+          verbatimSymlinks: true,
+          force: false,
+        });
+      else if (theirs.isFile()) copyAtomic(from, to);
+    } catch (error) {
+      if (errorCode(error) !== "EEXIST") throw error; // another launch made it
+    }
+    return;
+  }
+  if (theirs.isDirectory() && mine.isDirectory()) {
+    for (const entry of fs.readdirSync(from))
+      addNewer(sharing, path.join(from, entry), path.join(to, entry), null);
+    return;
+  }
+  if (!theirs.isFile() || !mine.isFile()) return; // left as cn's copy has it
+  if (REGISTRIES.includes(path.basename(to))) {
+    const current = readJson(to);
+    const other = readJson(from);
+    if (isRecord(current) && isRecord(other)) {
+      const [newer, older] =
+        theirs.mtimeMs > mine.mtimeMs ? [other, current] : [current, other];
+      fillMissing(newer, older);
+      if (JSON.stringify(newer) !== JSON.stringify(current))
+        writeAtomic(to, JSON.stringify(newer, null, 2) + "\n");
+      return;
+    }
+  }
+  if (theirs.mtimeMs <= mine.mtimeMs) return; // cn's copy changed since
+  if (fs.readFileSync(from).equals(fs.readFileSync(to))) return;
+  if (name) backup(sharing, name, to);
+  copyAtomic(from, to);
+}
+
+// With sharing off, cn's profile keeps its own copy of the entry, updated
+// from the user's at each launch. A link left by sharing is set aside first;
+// removing it leaves the user's files alone. A linked folder in the user's
+// setup (dotfiles) is copied from where it points.
+export function copyShared(sharing: Sharing, name: string) {
+  const to = path.join(sharing.directory, name);
+  if (lstat(to)?.isSymbolicLink()) {
+    const aside = sharing.scratch(name);
+    try {
+      fs.renameSync(to, aside);
+      sharing.old.push(aside);
+    } catch (error) {
+      if (errorCode(error) !== "ENOENT") throw error; // another launch took it
+    }
+  }
+  let from: string;
+  try {
+    from = fs.realpathSync(path.join(sharing.source, name));
+  } catch (error) {
+    if (errorCode(error) === "ENOENT") return; // nothing of the user's to add
+    throw error;
+  }
+  addNewer(sharing, from, to, SHARED_FILES.includes(name) ? name : null);
+}
+
 // Claude records where plugins live as full paths. Paths through the profile
 // are rewritten to the user's own folder, so plain claude can use them too.
 export function fixPluginPaths(directory: string, source: string) {

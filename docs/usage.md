@@ -50,8 +50,11 @@ workflows, themes, `CLAUDE.md` and `keybindings.json`, so anything you install
 or edit under `cn claude` is in your own Claude setup too. If a copy of
 `CLAUDE.md` or `keybindings.json` saved under `cn claude` differs from yours,
 the newer one is kept and the other is saved in `claude-profile-backups/`.
-With Claude sync off, `cn claude` copies them from your Claude folder at each
-launch instead, and nothing you change under `cn claude` reaches your own
+With Claude sync off, `cn claude` keeps its own copy: new things from your
+Claude setup are added at each launch, and anything you add under `cn claude`
+stays there. Where both have the same file, the newer one is kept; an older
+`CLAUDE.md` or `keybindings.json` of `cn claude`'s is saved in
+`claude-profile-backups/`. Nothing you change under `cn claude` reaches your own
 setup. Turn it off with `cn claude-sync off` (or Claude sync in `cn settings`)
 and back on with `cn claude-sync on`; the change applies the next time
 `cn claude` starts. Turning it back on adds what `cn claude`'s copy has to your
@@ -59,7 +62,7 @@ Claude folder, keeping the newer `CLAUDE.md` and `keybindings.json` as above.
 Sessions are shared either way.
 Your `settings.json` and `settings.local.json` are copied at each launch and
 never changed by `cn claude`. Plugins enabled and marketplaces added under
-`cn claude` stay in its copy while sync is on; enable them in plain `claude` with `/plugin` if you
+`cn claude` stay in its copy; enable them in plain `claude` with `/plugin` if you
 want them there too. Sign-ins and MCP server approvals made
 under `cn claude` last between launches. Model changes inside `cn claude` therefore do not
 change the default model in your ordinary Claude user settings. Claude itself

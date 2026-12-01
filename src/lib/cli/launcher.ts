@@ -365,7 +365,7 @@ export async function runSettings(env: Environment = process.env) {
               ? "On · shared with your Claude folder"
               : "Off · cn claude keeps its own copy",
             about:
-              "On: skills, plugins, CLAUDE.md and other customizations are shared between cn claude and your Claude folder. Off: cn claude copies them at each launch and keeps its changes to itself.",
+              "On: skills, plugins, CLAUDE.md and other customizations are shared between cn claude and your Claude folder. Off: cn claude keeps its own copy, adding new things from your Claude folder at each launch and keeping what you add under cn claude.",
           },
           {
             value: "config",

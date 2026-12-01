@@ -5,7 +5,8 @@
 - `cn claude` shares skills, plugins, commands, agents, `CLAUDE.md` and other
   customizations with your Claude folder, so what you add under `cn claude` is
   in plain `claude` too. `cn claude-sync off` (or Claude sync in `cn settings`)
-  goes back to copying them at each launch and keeping changes to `cn claude`.
+  gives `cn claude` its own copy instead: new things from your Claude folder are
+  added at each launch, and what you add under `cn claude` stays there.
 - GitHub Copilot CLI support. `cn copilot` starts Copilot CLI on Concentrate,
   and `cn configure copilot-cli` makes plain `copilot` list Concentrate models.
   Claude models use the Anthropic API there, so they're cached.

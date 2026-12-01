@@ -441,7 +441,7 @@ export async function runBaa(
 const claudeSyncNote = (on: boolean) =>
   on
     ? "on, cn claude shares skills, plugins and other customizations with your Claude folder"
-    : "off, cn claude copies your customizations and keeps its changes to itself";
+    : "off, cn claude keeps its own copy and adds new things from your Claude folder";
 
 function setClaudeSync(on: boolean, env: Environment) {
   writeClaudeSync(on, env);
@@ -463,7 +463,7 @@ export async function askClaudeSync(env: Environment = process.env) {
       {
         value: "off",
         label: "Off",
-        note: "cn claude starts from a copy and keeps its changes",
+        note: "cn claude keeps its own copy and its own changes",
       },
     ],
     hints: [
