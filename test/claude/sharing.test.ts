@@ -219,3 +219,95 @@ test("copies left behind by a crash are removed once clearly stale", () => {
   expect(fs.existsSync(left)).toBe(false);
   expect(fs.existsSync(other)).toBe(true);
 });
+
+const setSync = (env: Record<string, string>, claudeSync: boolean) =>
+  write(path.join(env.CN_CONFIG_HOME, "config.json"), { claudeSync });
+
+test("with Claude sync off, changes under cn stay in cn's profile", () => {
+  const { source, env, profile } = setup("cn-share-off-");
+  write(path.join(source, "skills", "mine", "SKILL.md"), "mine");
+  write(path.join(source, "CLAUDE.md"), "user memory");
+  setSync(env, false);
+  const session = prepareClaudeProfile(env);
+  for (const name of ["skills", "CLAUDE.md"])
+    expect(fs.lstatSync(path.join(profile, name)).isSymbolicLink()).toBe(false);
+  expect(read(path.join(profile, "skills", "mine", "SKILL.md"))).toBe("mine");
+  write(path.join(profile, "skills", "cn-only", "SKILL.md"), "cn");
+  fs.writeFileSync(path.join(profile, "CLAUDE.md"), "cn memory");
+  session.cleanup();
+  expect(fs.existsSync(path.join(source, "skills", "cn-only"))).toBe(false);
+  expect(read(path.join(source, "CLAUDE.md"))).toBe("user memory");
+  expect(fs.readdirSync(source).sort()).toEqual([
+    "CLAUDE.md",
+    "projects",
+    "skills",
+  ]);
+});
+
+test("turning Claude sync off replaces the links with copies and leaves the user's folder alone", () => {
+  const { source, env, profile } = setup("cn-share-on-off-");
+  write(path.join(source, "skills", "mine", "SKILL.md"), "mine");
+  write(path.join(source, "CLAUDE.md"), "user memory");
+  launch(env);
+  expect(fs.lstatSync(path.join(profile, "skills")).isSymbolicLink()).toBe(
+    true,
+  );
+  setSync(env, false);
+  for (let i = 0; i < 2; i++) launch(env); // twice: switching is idempotent
+  for (const name of ["skills", "CLAUDE.md", "plugins"])
+    expect(fs.lstatSync(path.join(profile, name)).isSymbolicLink()).toBe(false);
+  expect(read(path.join(source, "skills", "mine", "SKILL.md"))).toBe("mine");
+  expect(read(path.join(source, "CLAUDE.md"))).toBe("user memory");
+  expect(read(path.join(profile, "skills", "mine", "SKILL.md"))).toBe("mine");
+  write(path.join(profile, "skills", "cn-only", "SKILL.md"), "cn");
+  expect(fs.existsSync(path.join(source, "skills", "cn-only"))).toBe(false);
+});
+
+test("with Claude sync off, a linked user folder is copied, not linked to", () => {
+  const { root, source, env, profile } = setup("cn-share-off-dotfiles-");
+  write(path.join(root, "dotfiles", "skills", "mine", "SKILL.md"), "mine");
+  fs.symlinkSync(
+    path.join(root, "dotfiles", "skills"),
+    path.join(source, "skills"),
+  );
+  setSync(env, false);
+  launch(env);
+  expect(fs.lstatSync(path.join(profile, "skills")).isSymbolicLink()).toBe(
+    false,
+  );
+  write(path.join(profile, "skills", "cn-only", "SKILL.md"), "cn");
+  expect(fs.existsSync(path.join(root, "dotfiles", "skills", "cn-only"))).toBe(
+    false,
+  );
+});
+
+test("turning Claude sync back on shares again, carrying what cn's copy added", () => {
+  const { source, env, profile, backups } = setup("cn-share-off-on-");
+  write(path.join(source, "skills", "mine", "SKILL.md"), "mine");
+  write(path.join(source, "CLAUDE.md"), "user memory");
+  setSync(env, false);
+  const session = prepareClaudeProfile(env);
+  write(path.join(profile, "skills", "cn-only", "SKILL.md"), "cn");
+  fs.writeFileSync(path.join(profile, "CLAUDE.md"), "cn memory");
+  past(path.join(source, "CLAUDE.md"), 60);
+  setSync(env, true);
+  launch(env);
+  session.cleanup();
+  expect(fs.lstatSync(path.join(profile, "skills")).isSymbolicLink()).toBe(
+    true,
+  );
+  expect(read(path.join(source, "skills", "cn-only", "SKILL.md"))).toBe("cn");
+  expect(read(path.join(source, "skills", "mine", "SKILL.md"))).toBe("mine");
+  expect(read(path.join(source, "CLAUDE.md"))).toBe("cn memory");
+  expect(
+    fs.readdirSync(backups).map((name) => read(path.join(backups, name))),
+  ).toEqual(["user memory"]);
+});
+
+test("Claude sync is on by default", () => {
+  const { env, profile } = setup("cn-share-default-");
+  launch(env);
+  expect(fs.lstatSync(path.join(profile, "CLAUDE.md")).isSymbolicLink()).toBe(
+    true,
+  );
+});

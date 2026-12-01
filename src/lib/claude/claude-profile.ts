@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { configDir, writeJson } from "../config/settings.js";
+import { configDir, readClaudeSync, writeJson } from "../config/settings.js";
 import {
   SHARED_DIRS,
   SHARED_FILES,
@@ -178,6 +178,7 @@ export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
     env.CLAUDE_CONFIG_DIR || path.join(home, ".claude"),
   );
   const directory = claudeProfileDir(env);
+  const sync = readClaudeSync(env);
   const scratch = (name: string) =>
     path.join(directory, `.${name}.cn-${randomBytes(6).toString("hex")}`);
   const ended = path.join(
@@ -190,7 +191,7 @@ export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
     for (const file of [ended, ...old])
       fs.rmSync(file, { recursive: true, force: true });
     try {
-      fixPluginPaths(directory, source); // so plain claude finds them now
+      if (sync) fixPluginPaths(directory, source); // so plain claude finds them now
     } catch {
       // fixed at the next launch
     }
@@ -198,18 +199,44 @@ export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
   try {
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
     removeStale(directory);
-    // Customizations are shared through links, so what is installed or edited
-    // under cn is in the user's own setup too.
-    const sharing = {
-      directory,
-      source,
-      backups: path.join(configDir(env), "claude-profile-backups"),
-      scratch,
-      old,
-    };
-    for (const name of [...SHARED_DIRS, ...SHARED_FILES])
-      linkShared(sharing, name);
-    fixPluginPaths(directory, source);
+    if (sync) {
+      // Customizations are shared through links, so what is installed or
+      // edited under cn is in the user's own setup too.
+      const sharing = {
+        directory,
+        source,
+        backups: path.join(configDir(env), "claude-profile-backups"),
+        scratch,
+        old,
+      };
+      for (const name of [...SHARED_DIRS, ...SHARED_FILES])
+        linkShared(sharing, name);
+      fixPluginPaths(directory, source);
+    } else {
+      // Sharing is off: copy the user's customizations afresh, so nothing
+      // changed under cn reaches the user's folder. A link left by sharing is
+      // set aside like an old copy; removing it leaves the user's files alone.
+      for (const name of [...SHARED_FILES, ...SHARED_DIRS]) {
+        const from = path.join(source, name);
+        const to = path.join(directory, name);
+        const aside = scratch(name);
+        try {
+          fs.renameSync(to, aside);
+          old.push(aside);
+        } catch (error) {
+          if (errorCode(error) !== "ENOENT") throw error;
+        }
+        if (fs.existsSync(from)) {
+          if (fs.statSync(from).isFile()) fs.copyFileSync(from, to);
+          // A linked folder is copied, not linked to, so it stays separate.
+          else
+            fs.cpSync(fs.realpathSync(from), to, {
+              recursive: true,
+              verbatimSymlinks: true,
+            });
+        }
+      }
+    }
     // Settings are copies: cn's model and connection must not reach the
     // user's. Do not copy credentials: this profile uses cn's key helper.
     const recordFile = path.join(configDir(env), "claude-user-settings.json");
@@ -228,7 +255,13 @@ export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
         if (errorCode(error) !== "ENOENT") throw error;
       }
       if (fs.existsSync(from)) fs.copyFileSync(from, to);
-      seen[name] = carrySettings(to, previous[name], had[name]);
+      // With sharing off, plugins added under cn are not kept, so neither are
+      // their settings entries.
+      seen[name] = carrySettings(
+        to,
+        sync ? previous[name] : undefined,
+        had[name],
+      );
     }
     writeJson(recordFile, seen);
     keepTheme(

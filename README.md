@@ -83,6 +83,9 @@ while you run through `cn`.
   2.1.287 or newer.
 - Your regular Claude Code settings are not changed by `cn claude`, even if you
   switch models inside the session.
+- Skills, plugins, `CLAUDE.md` and other customizations are shared with your
+  Claude folder, so what you add under `cn claude` is there in plain `claude`
+  too. `cn claude-sync off` keeps `cn claude`'s changes to itself instead.
 - Claude.ai connectors belong to a subscription login, so they are turned off
   while you run through `cn`.
 - Claude Code's cost estimates (`/cost`, the status line) use its own price list,
@@ -235,6 +238,7 @@ since. Save your key first with `cn key`.
 | `cn key`              | Replace your saved API key                      |
 | `cn logout`           | Sign out and remove your saved API key          |
 | `cn baa [on\|off]`    | Show only models covered by a BAA               |
+| `cn claude-sync [on\|off]` | Share `cn claude` customizations with your Claude folder |
 | `cn doctor [<tool>]`  | Check your setup, or test a tool's live route   |
 | `cn update`           | Update cn and refresh configured tools          |
 | `cn refresh`          | Refresh configured tools with the latest models |

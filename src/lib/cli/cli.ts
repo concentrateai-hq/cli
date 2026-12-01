@@ -8,6 +8,7 @@ import {
   askBaaOnce,
   offerCodexResume,
   runBaa,
+  runClaudeSync,
   runDoctor,
   runKey,
   runLogout,
@@ -62,6 +63,7 @@ Usage:
   cn key [--no-verify]                        Replace the saved API key
   cn logout                                   Sign out and remove the saved API key
   cn baa [on|off]                             Show only models covered by a BAA
+  cn claude-sync [on|off]                     Share customizations between cn claude and ~/.claude
   cn reset [--yes] [--sessions]               Clear everything cn saved and start fresh
   cn model [<tool> [<model-id>]]              Show or change default models
   cn models [<tool>] [--search <text>] [--refresh] [--limit <n>]
@@ -350,6 +352,12 @@ async function dispatch(argv: string[], env: Environment) {
       const { positionals } = parseFlags(rest);
       if (positionals.length > 1) throw usageError("Use cn baa [on|off]");
       return runBaa({ value: positionals[0] }, env);
+    }
+    case "claude-sync": {
+      const { positionals } = parseFlags(rest);
+      if (positionals.length > 1)
+        throw usageError("Use cn claude-sync [on|off]");
+      return runClaudeSync({ value: positionals[0] }, env);
     }
     case "logout":
       return runLogout(env);

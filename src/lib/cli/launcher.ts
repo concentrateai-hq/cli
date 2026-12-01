@@ -15,6 +15,7 @@ import type {
 import {
   askBaa,
   askBaaOnce,
+  askClaudeSync,
   browseModels,
   runDoctor,
   runSetup,
@@ -28,6 +29,7 @@ import { validateKey } from "../catalog.js";
 import {
   needsSetup,
   readBaa,
+  readClaudeSync,
   readPreferences,
   resolveKeyOrNull,
   writeKey,
@@ -357,6 +359,15 @@ export async function runSettings(env: Environment = process.env) {
               "Choose Yes if your organization has a BAA with Concentrate AI. Model lists then show only models covered by it.",
           },
           {
+            value: "claude-sync",
+            label: "Claude sync",
+            note: readClaudeSync(env)
+              ? "On · shared with your Claude folder"
+              : "Off · cn claude keeps its own copy",
+            about:
+              "On: skills, plugins, CLAUDE.md and other customizations are shared between cn claude and your Claude folder. Off: cn claude copies them at each launch and keeps its changes to itself.",
+          },
+          {
             value: "config",
             label: "Configuration",
             note: "View saved defaults and key source",
@@ -372,13 +383,14 @@ export async function runSettings(env: Environment = process.env) {
     );
     if (choice.cancel || choice.value === "back") return 0;
     initial = choice.value;
-    if (!["key", "config", "baa"].includes(choice.value)) {
+    if (!["key", "config", "baa", "claude-sync"].includes(choice.value)) {
       await toolSettings(choice.value as ConfigurableToolId, env);
       continue;
     }
     await action(() => {
       if (choice.value === "key") return runKey({}, env);
       if (choice.value === "baa") return askBaa(env);
+      if (choice.value === "claude-sync") return askClaudeSync(env);
       return showConfig(env);
     }, env);
   }
