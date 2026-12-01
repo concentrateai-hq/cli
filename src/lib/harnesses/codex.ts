@@ -13,6 +13,7 @@ import path from "node:path";
 
 import { API_ROOT } from "../catalog.js";
 import { writeCodexCatalog } from "./pickers.js";
+import { adoptCodexThread } from "./codex-threads.js";
 import {
   createdMs,
   filesIn,
@@ -113,6 +114,14 @@ const adapter: Harness = {
       startedAt,
     });
     const userConfig = codexConfigArguments(forwarded);
+    const [command, sub, third] = userConfig.args;
+    const resumed =
+      command === "resume"
+        ? sub
+        : command === "exec" && sub === "resume"
+          ? third
+          : undefined;
+    if (resumed && !resumed.startsWith("-")) adoptCodexThread(resumed, env);
     const overrides = [
       'model_provider="concentrate"',
       'model_providers.concentrate.name="Concentrate AI"',

@@ -5,6 +5,13 @@
 - `cn claude` copies the MCP server sign-ins you made in plain `claude`, so
   servers like Linear or Notion no longer ask you to sign in again. Your
   claude.ai login is never copied.
+- `cn claude` shares skills, plugins, commands, agents, `CLAUDE.md` and other
+  customizations with your Claude folder, so what you add under `cn claude` is
+  in plain `claude` too. Settings sync both ways as well, so a plugin enabled
+  under `cn claude` is enabled in plain `claude`; the model choice and
+  `cn claude`'s connection settings stay separate. `cn claude-sync off` (or Claude sync in `cn settings`)
+  gives `cn claude` its own copy instead: new things from your Claude folder are
+  added at each launch, and what you add under `cn claude` stays there.
 - GitHub Copilot CLI support. `cn copilot` starts Copilot CLI on Concentrate,
   and `cn configure copilot-cli` makes plain `copilot` list Concentrate models.
   Claude models use the Anthropic API there, so they're cached.
@@ -20,6 +27,10 @@
   including after a `/model` switch, and runs auto mode checks on the model
   you're using. It also handles `--advisor`, `--bg` and sign-in-only flags,
   and keeps the prompt cache reusable across requests.
+- `cn codex resume` can continue a conversation started in plain `codex` (for
+  example after reaching your ChatGPT usage limit). cn moves it to Concentrate
+  first, removing encrypted reasoning that only your ChatGPT login can read,
+  and keeps a backup. `cn reset codex` moves it back.
 
 ## 0.1.6 (2026-11-22)
 

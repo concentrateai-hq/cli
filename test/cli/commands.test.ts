@@ -259,3 +259,16 @@ test.each([
 test("cn baa rejects anything but on or off", () => {
   expect(runCn(["baa", "maybe"], setup()).status).toBe(2);
 });
+
+test("cn claude-sync is on by default and saves on or off", () => {
+  const { config, env } = setup();
+  const saved = () =>
+    JSON.parse(fs.readFileSync(path.join(config, "config.json"), "utf8"));
+  expect(runCn(["claude-sync"], { env }).stdout).toMatch(/Claude sync\s+on/);
+  expect(runCn(["claude-sync", "off"], { env }).status).toBe(0);
+  expect(saved()).toMatchObject({ claudeSync: false });
+  expect(runCn(["config"], { env }).stdout).toMatch(/Claude sync\s+off/);
+  expect(runCn(["claude-sync", "on"], { env }).status).toBe(0);
+  expect(saved()).toMatchObject({ claudeSync: true });
+  expect(runCn(["claude-sync", "maybe"], { env }).status).toBe(2);
+});

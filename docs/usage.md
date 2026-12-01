@@ -44,12 +44,37 @@ only; add `--include-non-interactive` to include scripted runs and subagent thre
 
 Use the same OS account and configuration directory that saved the session.
 For Claude, `cn` keeps its own Claude profile in `claude-profile/` under its
-configuration directory, refreshed from your user profile at each launch, while
-sharing its project session directory. Sign-ins and MCP server approvals made
-under `cn claude` last between launches. Each launch also copies the MCP server
+configuration directory. With Claude sync on (the default), it shares your
+Claude folder's plugins, skills, commands, agents, hooks, rules, output styles,
+workflows, themes, `CLAUDE.md` and `keybindings.json`, so anything you install
+or edit under `cn claude` is in your own Claude setup too. If a copy of
+`CLAUDE.md` or `keybindings.json` saved under `cn claude` differs from yours,
+the newer one is kept and the other is saved in `claude-profile-backups/`.
+With Claude sync off, `cn claude` keeps its own copy: new things from your
+Claude setup are added at each launch, and anything you add under `cn claude`
+stays there. Where both have the same file, the newer one is kept; an older
+`CLAUDE.md` or `keybindings.json` of `cn claude`'s is saved in
+`claude-profile-backups/`. Nothing you change under `cn claude` reaches your own
+setup. Turn it off with `cn claude-sync off` (or Claude sync in `cn settings`)
+and back on with `cn claude-sync on`; the change applies the next time
+`cn claude` starts. Turning it back on adds what `cn claude`'s copy has to your
+Claude folder, keeping the newer `CLAUDE.md` and `keybindings.json` as above.
+Sessions are shared either way.
+With Claude sync on, your `settings.json` and `settings.local.json` also sync
+both ways, when `cn claude` starts and when it exits: plugins you enable,
+marketplaces, permissions, hooks, theme and other settings changed on either
+side reach the other. If the same setting changed on both sides, yours from
+plain `claude` wins. Your file is saved in `claude-profile-backups/` before
+`cn claude` changes it, and one that cannot be read is left alone. The model
+choice and `cn claude`'s own connection settings (API key helper, model list,
+and `ANTHROPIC_*` and other routing variables in `env`) stay separate on each
+side. With Claude sync off, changes in your settings reach `cn claude`, and
+nothing is written back. Sign-ins and MCP server approvals made under
+`cn claude` last between launches. Each launch also copies the MCP server
 sign-ins you made in plain `claude` (servers such as Linear or Notion that sign
 in with OAuth), so they don't ask you to sign in again. The copy goes one way,
-and a sign-in that expires later in cn's profile is kept. Model changes inside `cn claude` therefore do not
+and a sign-in that expires later in cn's profile is kept. Model changes inside
+`cn claude` do not
 change the default model in your ordinary Claude user settings. Claude itself
 chooses how to restore a session's last model when you later resume it normally;
 if it does not recognize that model, it falls back to its normal default.
@@ -76,13 +101,19 @@ through `cn`. It adds only that provider: your default model and login are
 unchanged, and `cn reset codex` removes it. If you decline, resume with
 `cn codex resume <session-id>`.
 
+Codex only resumes a conversation with the provider that started it. When
+`cn codex resume` opens one started in plain `codex`, cn first moves it to
+Concentrate and says so. Encrypted reasoning and compacted history from your
+ChatGPT login can't be read through Concentrate, so cn removes them (a
+compacted summary becomes a short note); the rest of the conversation is kept.
+cn saves a backup first, and `cn reset codex` moves the conversation back.
+
 `cn codex` starts Codex with `--no-daemon` (when your Codex supports it), so its
 shared background server does not report a closed conversation as open elsewhere.
 cn does not close other Codex sessions or change your login.
 
 You can resume a locally saved conversation after reaching a subscription's
-usage limit (except Codex for now: newer Codex versions won't move a
-subscription conversation to Concentrate; see [known issues](../ISSUES.md#codex)). New model requests use your Concentrate API key and API billing;
+usage limit. New model requests use your Concentrate API key and API billing;
 your subscription login stays saved. Resuming sends the conversation context
 needed for the next request through Concentrate. This continues a session in
 the same agent; it does not transfer conversations between different agents.

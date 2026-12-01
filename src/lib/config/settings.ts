@@ -189,6 +189,21 @@ export function writeBaa(baa: boolean, env: Environment = process.env) {
   writeJson(file, { ...readJson(file, { private: false }), baa });
 }
 
+// Whether cn claude shares customizations with the user's own Claude folder.
+// On unless turned off.
+export function readClaudeSync(env: Environment = process.env) {
+  const file = path.join(configDir(env), "config.json");
+  return readJson(file, { private: false }).claudeSync !== false;
+}
+
+export function writeClaudeSync(
+  claudeSync: boolean,
+  env: Environment = process.env,
+) {
+  const file = path.join(configDir(env), "config.json");
+  writeJson(file, { ...readJson(file, { private: false }), claudeSync });
+}
+
 // For the paths that replace a key: a damaged saved key is treated as absent so
 // that cn key and cn setup can always write a good one.
 export function readStoredKeyOrNull(env: Environment = process.env) {

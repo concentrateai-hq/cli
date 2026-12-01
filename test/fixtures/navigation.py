@@ -83,7 +83,15 @@ with tempfile.TemporaryDirectory(prefix='cn-navigation-') as directory:
         assert 'sk-navigation-test' not in transcript, 'Key leaked'
         press('\r')
         expect('TOOLS')
-        press('\x1b[F\x1b[A\x1b[A\x1b[A\r')  # API key prompt
+        press('\x1b[F\x1b[A\x1b[A\r')  # Claude sync
+        expect('Share customizations')
+        press('\x1b[B\r')  # Off
+        expect('Return to the previous menu')
+        press('\r')
+        expect('TOOLS')
+        with open(os.path.join(directory, 'config.json')) as file:
+            assert '"claudeSync": false' in file.read(), 'Claude sync was not saved'
+        press('\x1b[F' + '\x1b[A' * 4 + '\r')  # API key prompt
         expect('Enter saves CONCENTRATE_API_KEY')
         press('\x1b')  # Esc backs out to Settings instead of ignoring it or quitting cn
         expect('TOOLS')
