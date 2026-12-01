@@ -426,10 +426,10 @@ export function writeCodexCatalog(
       context_window: context,
       max_context_window: context,
     };
-    // A model Codex ships keeps Codex's own settings, including loading tools
-    // on demand, so requests don't carry every MCP and app tool each turn.
+    // A code-mode model Codex ships keeps Codex's own settings, so tools load
+    // on demand as input items instead of riding along on every request.
     const own = templates.find(
-      (entry) => entry.slug === item.id.split("/").pop(),
+      (entry) => entry.slug === item.id.split("/").pop() && entry.tool_mode,
     );
     if (own) return { ...own, ...listing };
     return {

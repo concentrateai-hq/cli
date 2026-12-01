@@ -166,7 +166,7 @@ test("an unreadable bundled Codex catalog leaves the destination untouched", () 
   expect(fs.readFileSync(destination, "utf8")).toBe("previous catalog");
 });
 
-test("a model Codex ships keeps Codex's own settings, including tool search", () => {
+test("a code-mode model Codex ships keeps Codex's own settings, including tool search", () => {
   const dir = tempDir();
   const executable = path.join(dir, "codex");
   const shipped = {
@@ -185,9 +185,14 @@ test("a model Codex ships keeps Codex's own settings, including tool search", ()
   const catalog = [
     { ...models[0], id: "openai/gpt-6.1-terra", name: "GPT-6.1 Terra" },
     { ...models[0], id: "deepseek-v4-pro", name: "DeepSeek V4 Pro" },
+    // Shipped but without code mode: Codex would send a tool_search tool.
+    { ...models[0], id: "gpt-5.5", name: "GPT-5.5" },
   ];
   writeCodexCatalog(executable, catalog, destination);
-  const [own, other] = JSON.parse(fs.readFileSync(destination, "utf8")).models;
+  const [own, other, plain] = JSON.parse(
+    fs.readFileSync(destination, "utf8"),
+  ).models;
+  expect(plain).toMatchObject({ slug: "gpt-5.5", supports_search_tool: false });
   expect(own).toMatchObject({
     ...shipped,
     slug: "openai/gpt-6.1-terra",
