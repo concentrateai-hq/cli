@@ -111,7 +111,9 @@ export function claudeSettings(
     env: {
       ...Object.fromEntries(CLAUDE_BLANKED.map((name) => [name, ""])),
       ANTHROPIC_BASE_URL: apiRoot,
-      ANTHROPIC_MODEL: model,
+      // --model picks the model. A set ANTHROPIC_MODEL would make /model warn
+      // that new sessions ignore the switch, which is not true under cn.
+      ANTHROPIC_MODEL: "",
     },
     modelPicker: {
       replaceBuiltInOptions: true,

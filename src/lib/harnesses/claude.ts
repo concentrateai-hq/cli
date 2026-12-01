@@ -252,7 +252,6 @@ const adapter: Harness = {
       ],
       env: {
         ANTHROPIC_BASE_URL: API_ROOT,
-        ANTHROPIC_MODEL: model,
         CLAUDE_CONFIG_DIR: profile.directory,
         [CLAUDE_KEY_VAR]: key,
         ENABLE_CLAUDEAI_MCP_SERVERS: claudeAiConnectors,
@@ -267,8 +266,8 @@ const adapter: Harness = {
           : {}),
         ...extra,
       },
-      // Drop inherited credentials and routing switches.
-      unset: CLAUDE_ROUTING,
+      // Drop inherited credentials, routing switches and model overrides.
+      unset: [...CLAUDE_ROUTING, "ANTHROPIC_MODEL"],
       recall: () => (sessionId ? recallClaudeModel({ env, sessionId }) : null),
       cleanup() {
         context?.cleanup();

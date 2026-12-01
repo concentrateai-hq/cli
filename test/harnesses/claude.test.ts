@@ -44,7 +44,7 @@ test.each([
 );
 
 test("claude gets Concentrate in its child environment and forwards args after --", () => {
-  const { bin, env } = setup();
+  const { bin, env } = setup({ ANTHROPIC_MODEL: "claude-haiku-4-5" });
   const record = fakeTool(bin, "claude");
   const result = runCn(
     ["claude", "--model", "claude-opus-4-6", "--", "-p", "hello"],
@@ -58,12 +58,15 @@ test("claude gets Concentrate in its child environment and forwards args after -
     seen.env.ANTHROPIC_API_KEY,
     "the key reaches Claude only through cn's helper",
   ).toBe(undefined);
-  expect(seen.env.ANTHROPIC_MODEL).toBe("claude-opus-4-6");
+  expect(
+    seen.env.ANTHROPIC_MODEL,
+    "--model picks the model; a set ANTHROPIC_MODEL makes /model warn",
+  ).toBe(undefined);
   expect(seen.args.slice(0, 1)).toStrictEqual(["--settings"]);
   expect(seen.args[seen.args.indexOf("--model") + 1]).toBe("claude-opus-4-6");
   expect(seen.args.slice(-2)).toStrictEqual(["-p", "hello"]);
   const settings = JSON.parse(seen.args[1]);
-  expect(settings.env.ANTHROPIC_MODEL).toBe("claude-opus-4-6");
+  expect(settings.env.ANTHROPIC_MODEL).toBe("");
   expect(settings.apiKeyHelper).toBe("printenv CN_CLAUDE_KEY");
   expect(
     settings.env,
@@ -92,7 +95,7 @@ test.each([
     const result = runCn(["claude", "--model", model], { env });
     expect(result.status, result.stderr).toBe(0);
     const seen = record();
-    expect(seen.env.ANTHROPIC_MODEL).toBe(model);
+    expect(seen.args[seen.args.indexOf("--model") + 1]).toBe(model);
     expect(seen.env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(undefined);
     const settings = JSON.parse(seen.args[1]);
     expect(settings.env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(undefined);
