@@ -44,7 +44,7 @@ test.each([
 );
 
 test("claude gets Concentrate in its child environment and forwards args after --", () => {
-  const { bin, env } = setup();
+  const { bin, env } = setup({ ANTHROPIC_MODEL: "claude-haiku-4-5" });
   const record = fakeTool(bin, "claude");
   const result = runCn(
     ["claude", "--model", "claude-opus-4-6", "--", "-p", "hello"],
@@ -58,12 +58,15 @@ test("claude gets Concentrate in its child environment and forwards args after -
     seen.env.ANTHROPIC_API_KEY,
     "the key reaches Claude only through cn's helper",
   ).toBe(undefined);
-  expect(seen.env.ANTHROPIC_MODEL).toBe("claude-opus-4-6");
+  expect(
+    seen.env.ANTHROPIC_MODEL,
+    "--model picks the model; a set ANTHROPIC_MODEL makes /model warn",
+  ).toBe(undefined);
   expect(seen.args.slice(0, 1)).toStrictEqual(["--settings"]);
   expect(seen.args[seen.args.indexOf("--model") + 1]).toBe("claude-opus-4-6");
   expect(seen.args.slice(-2)).toStrictEqual(["-p", "hello"]);
   const settings = JSON.parse(seen.args[1]);
-  expect(settings.env.ANTHROPIC_MODEL).toBe("claude-opus-4-6");
+  expect(settings.env.ANTHROPIC_MODEL).toBe("");
   expect(settings.apiKeyHelper).toBe("printenv CN_CLAUDE_KEY");
   expect(
     settings.env,
@@ -85,18 +88,21 @@ test.each([
   "gpt-6-luna",
   "openai/gpt-6-luna",
 ])(
-  "claude launches non-Claude models with the same classifier, including provider-pinned models: %s",
+  "claude lets auto mode checks follow the session's model, including provider-pinned models: %s",
   (model) => {
     const { bin, env } = setup();
     const record = fakeTool(bin, "claude");
     const result = runCn(["claude", "--model", model], { env });
     expect(result.status, result.stderr).toBe(0);
     const seen = record();
-    expect(seen.env.ANTHROPIC_MODEL).toBe(model);
-    expect(seen.env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(model);
-    expect(JSON.parse(seen.args[1]).env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(
-      model,
-    );
+    expect(seen.args[seen.args.indexOf("--model") + 1]).toBe(model);
+    expect(seen.env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(undefined);
+    const settings = JSON.parse(seen.args[1]);
+    expect(settings.env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(undefined);
+    // Claude Code's gateway default for the checks is left out, so they use
+    // the current model; the launch model stays allowed.
+    expect(settings.availableModels).not.toContain("claude-sonnet-5");
+    expect(settings.availableModels).toContain(model);
   },
 );
 
@@ -311,4 +317,229 @@ test("cn claude passes the saved org MCP servers to Claude's profile", () => {
   expect(state.mcpServers).toStrictEqual({
     docs: { type: "http", url: "https://docs.example/mcp" },
   });
+});
+
+test("claude sends tools up front for every model unless the user chose", () => {
+  const { bin, env } = setup();
+  const record = fakeTool(bin, "claude");
+  expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
+  let seen = record();
+  expect(seen.env.ENABLE_TOOL_SEARCH).toBe("false");
+  expect(JSON.parse(seen.args[1]).env.ENABLE_TOOL_SEARCH).toBe("false");
+
+  // A Claude session can switch to a non-Claude model with /model.
+  expect(runCn(["claude", "--model", "claude-sonnet-5"], { env }).status).toBe(
+    0,
+  );
+  seen = record();
+  expect(seen.env.ENABLE_TOOL_SEARCH).toBe("false");
+  expect(JSON.parse(seen.args[1]).env.ENABLE_TOOL_SEARCH).toBe("false");
+
+  const own = { ...env, ENABLE_TOOL_SEARCH: "auto" };
+  expect(runCn(["claude", "--model", "glm-5.3"], { env: own }).status).toBe(0);
+  seen = record();
+  expect(seen.env.ENABLE_TOOL_SEARCH).toBe("auto");
+  expect(JSON.parse(seen.args[1]).env.ENABLE_TOOL_SEARCH).toBe(undefined);
+
+  const home = path.join(env.HOME, ".claude");
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(
+    path.join(home, "settings.json"),
+    JSON.stringify({ env: { ENABLE_TOOL_SEARCH: "true" } }),
+  );
+  expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
+  expect(JSON.parse(record().args[1]).env.ENABLE_TOOL_SEARCH).toBe(undefined);
+});
+
+test("claude keeps the prompt cache reusable unless the user chose", () => {
+  const { bin, env } = setup();
+  const record = fakeTool(bin, "claude");
+  expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
+  let seen = record();
+  let settings = JSON.parse(seen.args[1]);
+  expect(settings.promptCacheTtl).toBe(undefined);
+  for (const [name, value] of Object.entries({
+    CLAUDE_CODE_ATTRIBUTION_HEADER: "0",
+    CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY: "0",
+    CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP: "1",
+  })) {
+    expect(seen.env[name]).toBe(value);
+    expect(settings.env[name]).toBe(value);
+  }
+
+  const home = path.join(env.HOME, ".claude");
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(
+    path.join(home, "settings.json"),
+    JSON.stringify({ env: { CLAUDE_CODE_ATTRIBUTION_HEADER: "1" } }),
+  );
+  expect(runCn(["claude", "--model", "glm-5.3"], { env }).status).toBe(0);
+  seen = record();
+  settings = JSON.parse(seen.args[1]);
+  expect(settings.env.CLAUDE_CODE_ATTRIBUTION_HEADER).toBe(undefined);
+  expect(settings.env.CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP).toBe("1");
+});
+
+test("claude turns the advisor off for non-Claude models instead of failing", () => {
+  const { bin, env } = setup();
+  const record = fakeTool(bin, "claude");
+  let result = runCn(
+    ["claude", "--model", "deepseek-v4-pro", "--", "--advisor", "opus"],
+    { env },
+  );
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stderr).toContain("advisor needs a Claude model");
+  let seen = record();
+  expect(seen.env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL).toBe("1");
+  expect(JSON.parse(seen.args[1]).env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL).toBe(
+    "1",
+  );
+  expect(seen.args.slice(-2)).toStrictEqual(["--advisor", "opus"]);
+
+  result = runCn(
+    ["claude", "--model", "claude-sonnet-5", "--", "--advisor", "opus"],
+    { env },
+  );
+  expect(result.stderr).not.toContain("advisor");
+  seen = record();
+  expect(seen.env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL).toBe(undefined);
+
+  result = runCn(["claude", "--model", "deepseek-v4-pro"], { env });
+  expect(result.stderr).not.toContain("advisor");
+  expect(record().env.CLAUDE_CODE_DISABLE_ADVISOR_TOOL).toBe(undefined);
+});
+
+test.each([
+  [["--chrome"], "--chrome needs a claude.ai subscription sign-in"],
+  [["--remote-control", "box"], "--remote-control needs"],
+  [["--rc", "--chrome"], "--rc and --chrome need"],
+  [["--teleport"], "--teleport needs a claude.ai subscription sign-in"],
+])("claude says when %j can't work through Concentrate", (flags, line) => {
+  const { bin, env } = setup();
+  const record = fakeTool(bin, "claude");
+  const result = runCn(["claude", "--", ...flags], { env });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stderr).toContain(line);
+  expect(record().args.slice(-flags.length)).toStrictEqual(flags);
+});
+
+test("claude refuses --desktop with a clear message", () => {
+  const { bin, env } = setup();
+  fakeTool(bin, "claude");
+  const result = runCn(["claude", "--", "--desktop"], { env });
+  expect(result.status).toBe(2);
+  expect(result.stderr).toContain("Run claude --desktop directly");
+  expect(fs.existsSync(path.join(bin, "claude.record.json"))).toBe(false);
+});
+
+test("claude clears every provider route and names what it cleared", () => {
+  const { bin, env } = setup();
+  const record = path.join(bin, "env.json");
+  fs.writeFileSync(
+    path.join(bin, "claude"),
+    `#!/usr/bin/env node
+const fs = require("node:fs");
+const path = require("node:path");
+const dir = process.env.CLAUDE_CONFIG_DIR;
+fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({ env: process.env, args: process.argv.slice(2), copied: JSON.parse(fs.readFileSync(path.join(dir, "settings.json"), "utf8")) }));`,
+    { mode: 0o755 },
+  );
+  const home = path.join(env.HOME, ".claude");
+  fs.mkdirSync(home, { recursive: true });
+  fs.writeFileSync(
+    path.join(home, "settings.json"),
+    JSON.stringify({
+      theme: "dark",
+      env: {
+        ANTHROPIC_UNIX_SOCKET: "/tmp/secret-socket",
+        CLAUDE_CODE_USE_BEDROCK: "",
+        DISABLE_TELEMETRY: "1",
+      },
+    }),
+  );
+  const leaky = {
+    CLAUDE_CODE_USE_MANTLE: "1",
+    ANTHROPIC_BEDROCK_BASE_URL: "https://bedrock.invalid",
+    AWS_BEARER_TOKEN_BEDROCK: "bedrock-secret",
+    ANTHROPIC_FOUNDRY_API_KEY: "foundry-secret",
+    CLAUDE_CODE_SKIP_VERTEX_AUTH: "1",
+    ANTHROPIC_PROFILE: "work-profile-x",
+  };
+  const result = runCn(["claude"], { env: { ...env, ...leaky } });
+  expect(result.status, result.stderr).toBe(0);
+  const seen = JSON.parse(fs.readFileSync(record, "utf8"));
+  for (const name of Object.keys(leaky))
+    expect(seen.env[name], name).toBe(undefined);
+  const settings = JSON.parse(seen.args[1]);
+  expect(settings.env).toMatchObject({
+    CLAUDE_CODE_USE_MANTLE: "",
+    ANTHROPIC_BEDROCK_BASE_URL: "",
+    AWS_BEARER_TOKEN_BEDROCK: "",
+  });
+  expect(
+    "ANTHROPIC_UNIX_SOCKET" in settings.env,
+    "an empty value would still count as set",
+  ).toBe(false);
+  expect(seen.copied).toStrictEqual({
+    theme: "dark",
+    env: { DISABLE_TELEMETRY: "1" },
+  });
+  const lines = result.stderr
+    .split("\n")
+    .filter((line) => line.includes("Cleared"));
+  expect(lines).toHaveLength(1);
+  for (const name of [...Object.keys(leaky), "ANTHROPIC_UNIX_SOCKET"])
+    expect(lines[0]).toContain(name);
+  expect(lines[0], "a blank setting is not reported").not.toContain(
+    "CLAUDE_CODE_USE_BEDROCK",
+  );
+  for (const value of ["secret", "bedrock.invalid", "work-profile-x"])
+    expect(result.stderr).not.toContain(value);
+  expect(
+    JSON.parse(fs.readFileSync(path.join(home, "settings.json"), "utf8")).env
+      .ANTHROPIC_UNIX_SOCKET,
+    "the user's own settings are untouched",
+  ).toBe("/tmp/secret-socket");
+});
+
+test("claude clears a plain API key in the shell without a notice", () => {
+  const { bin, env } = setup();
+  const record = fakeTool(bin, "claude");
+  const result = runCn(["claude"], {
+    env: { ...env, ANTHROPIC_API_KEY: "shell-key", ANTHROPIC_AUTH_TOKEN: "t" },
+  });
+  expect(result.status, result.stderr).toBe(0);
+  const seen = record();
+  expect(seen.env.ANTHROPIC_API_KEY).toBe(undefined);
+  expect(seen.env.ANTHROPIC_AUTH_TOKEN).toBe(undefined);
+  expect(result.stderr).not.toContain("Cleared");
+});
+
+test("claude prints nothing about routing when nothing was set", () => {
+  const { bin, env } = setup();
+  fakeTool(bin, "claude");
+  const result = runCn(["claude"], { env });
+  expect(result.status, result.stderr).toBe(0);
+  expect(result.stderr).not.toContain("Cleared");
+});
+
+test("claude keeps the session mod for a background session after cn exits", () => {
+  const { bin, config, env } = setup();
+  const record = fakeTool(bin, "claude");
+  expect(runCn(["claude", "--", "--bg", "hi"], { env }).status).toBe(0);
+  let seen = record();
+  let dir = seen.args[seen.args.indexOf("--plugin-dir") + 1];
+  expect(dir.startsWith(path.join(config, "claude-context"))).toBe(true);
+  expect(fs.existsSync(path.join(dir, "hooks", "register.mjs"))).toBe(true);
+  expect(seen.args, "--bg assigns its own session ID").not.toContain(
+    "--session-id",
+  );
+
+  expect(runCn(["claude"], { env }).status).toBe(0);
+  seen = record();
+  dir = seen.args[seen.args.indexOf("--plugin-dir") + 1];
+  expect(dir.startsWith(path.join(config, "claude-context"))).toBe(false);
+  expect(fs.existsSync(dir), "a foreground session's mod is removed").toBe(
+    false,
+  );
 });

@@ -1,3 +1,4 @@
+import { restoreCodexThreads } from "./codex-threads.js";
 import {
   configureCursor,
   resetCursor,
@@ -469,9 +470,11 @@ export function resetTool(
   if (id === "copilot-cli") return resetCopilotCli(env);
   if (id === "zed") return resetZed(env);
   const files = toolConfigPaths(id, env);
-  return withSetupLock(toolSetupDir(id, env), () =>
+  const moved = id === "codex" ? restoreCodexThreads(env) : 0;
+  const result = withSetupLock(toolSetupDir(id, env), () =>
     resetNativeSetup(receiptFile(id, env), Object.values(files)),
   );
+  return { ...result, reset: result.reset || moved > 0 };
 }
 
 export function refreshConfiguredKey(env: Environment = process.env) {

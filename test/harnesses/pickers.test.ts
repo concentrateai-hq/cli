@@ -166,6 +166,47 @@ test("an unreadable bundled Codex catalog leaves the destination untouched", () 
   expect(fs.readFileSync(destination, "utf8")).toBe("previous catalog");
 });
 
+test("a code-mode model Codex ships keeps Codex's own settings, including tool search", () => {
+  const dir = tempDir();
+  const executable = path.join(dir, "codex");
+  const shipped = {
+    slug: "gpt-6.1-terra",
+    supports_search_tool: true,
+    tool_mode: "code_mode_only",
+    use_responses_lite: true,
+    experimental_supported_tools: ["clock"],
+  };
+  fs.writeFileSync(
+    executable,
+    `#!${process.execPath}\nif (process.argv.includes('--bundled')) console.log(JSON.stringify({models:[{slug:'gpt-5.5',supports_search_tool:true},${JSON.stringify(shipped)}]}));\n`,
+    { mode: 0o755 },
+  );
+  const destination = path.join(dir, "models.json");
+  const catalog = [
+    { ...models[0], id: "openai/gpt-6.1-terra", name: "GPT-6.1 Terra" },
+    { ...models[0], id: "deepseek-v4-pro", name: "DeepSeek V4 Pro" },
+    // Shipped but without code mode: Codex would send a tool_search tool.
+    { ...models[0], id: "gpt-5.5", name: "GPT-5.5" },
+  ];
+  writeCodexCatalog(executable, catalog, destination);
+  const [own, other, plain] = JSON.parse(
+    fs.readFileSync(destination, "utf8"),
+  ).models;
+  expect(plain).toMatchObject({ slug: "gpt-5.5", supports_search_tool: false });
+  expect(own).toMatchObject({
+    ...shipped,
+    slug: "openai/gpt-6.1-terra",
+    display_name: "GPT-6.1 Terra",
+    priority: 1,
+  });
+  expect(other).toMatchObject({
+    slug: "deepseek-v4-pro",
+    supports_search_tool: false,
+    use_responses_lite: false,
+    experimental_supported_tools: [],
+  });
+});
+
 test("Codex catalog validation accepts output larger than the subprocess buffer", () => {
   const dir = tempDir();
   const executable = path.join(dir, "codex");

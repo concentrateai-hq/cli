@@ -24,7 +24,7 @@ const CATALOG = [
     chat_candidate: true,
   },
   {
-    id: "gpt-5.4",
+    id: "gpt-5.6-sol",
     name: "GPT",
     claude: false,
     codex: true,
@@ -242,9 +242,9 @@ fs.writeFileSync(path.join(dir, ${JSON.stringify(name)} + ".jsonl"), [meta, ...$
 
 test("codex: the model from this run's session is remembered", async () => {
   const r = rig();
-  r.tool("codex", codexWrites(r.codexHome, {}, "gpt-5.5", "gpt-5.4"));
+  r.tool("codex", codexWrites(r.codexHome, {}, "gpt-6.1-terra", "gpt-5.6-sol"));
   await r.run("codex");
-  expect(r.saved("codex")).toBe("gpt-5.4");
+  expect(r.saved("codex")).toBe("gpt-5.6-sol");
 });
 
 test("codex: sessions from another directory or provider are ignored", async () => {
@@ -273,7 +273,7 @@ test("codex: after the session ends, cn prints the command that resumes it throu
   const r = rig();
   r.tool(
     "codex",
-    codexWrites(r.codexHome, { id: "01a1-resume-me" }, "gpt-5.5"),
+    codexWrites(r.codexHome, { id: "01a1-resume-me" }, "gpt-6.1-terra"),
   );
   const lines = [];
   const original = console.error;

@@ -31,7 +31,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CnError, EXIT } from "../errors.js";
 import { errorMessage } from "../validation.js";
-import { isApiKey, isOpenAiModel } from "../safe.js";
+import { isApiKey, isCodexModel } from "../safe.js";
 import { getHarness, listHarnesses } from "../harnesses/registry.js";
 import { which } from "./launch.js";
 import { ask, askHidden } from "./prompt.js";
@@ -43,6 +43,8 @@ import {
   newestInTier,
   readBaa,
   writeBaa,
+  readClaudeSync,
+  writeClaudeSync,
   CLAUDE_SONNET,
   DEEPSEEK_FLASH,
   environmentKey,
@@ -436,6 +438,62 @@ export async function runBaa(
   return 0;
 }
 
+const claudeSyncNote = (on: boolean) =>
+  on
+    ? "on, cn claude shares skills, plugins and other customizations with your Claude folder"
+    : "off, cn claude keeps its own copy and adds new things from your Claude folder";
+
+function setClaudeSync(on: boolean, env: Environment) {
+  writeClaudeSync(on, env);
+  console.log(ledger("ok", "Claude sync", claudeSyncNote(on)));
+  console.log(ledger("info", "applies", "the next time cn claude starts"));
+}
+
+export async function askClaudeSync(env: Environment = process.env) {
+  if (!interactive(env)) return;
+  const choice = await select({
+    title: "Share customizations between cn claude and your Claude folder?",
+    initial: readClaudeSync(env) ? "on" : "off",
+    items: [
+      {
+        value: "on",
+        label: "On",
+        note: "Skills, plugins and CLAUDE.md are the same in both",
+      },
+      {
+        value: "off",
+        label: "Off",
+        note: "cn claude keeps its own copy and its own changes",
+      },
+    ],
+    hints: [
+      ["↑↓", "move"],
+      ["↵", "choose"],
+      ["esc", "keep current"],
+    ],
+  });
+  if (!choice.cancel) setClaudeSync(choice.value === "on", env);
+}
+
+/** cn claude-sync [on|off]: show or change whether cn claude shares customizations. */
+export async function runClaudeSync(
+  { value }: { value?: string },
+  env: Environment = process.env,
+) {
+  if (value === "on" || value === "off") {
+    setClaudeSync(value === "on", env);
+    return 0;
+  }
+  if (value !== undefined)
+    throw new CnError("Use cn claude-sync on or cn claude-sync off.", 2);
+  if (interactive(env)) await askClaudeSync(env);
+  else
+    console.log(
+      ledger("info", "Claude sync", readClaudeSync(env) ? "on" : "off"),
+    );
+  return 0;
+}
+
 export function runLogout(env: Environment = process.env) {
   // Removing the key comes first in importance: a tool that cannot be reset
   // (Cursor running, a damaged config) must not keep the saved key on disk.
@@ -591,6 +649,9 @@ export function showConfig(env: Environment = process.env) {
       readBaa(env) ? "on (BAA-covered models only)" : "off",
     ),
   );
+  console.log(
+    ledger("info", "Claude sync", readClaudeSync(env) ? "on" : "off"),
+  );
   for (const [id, model] of Object.entries(readPreferences(env))) {
     console.log(
       ledger(
@@ -610,9 +671,9 @@ async function checkModelChoice(
   id: string,
   env: Environment,
 ) {
-  if (target === "codex" && !isOpenAiModel(id))
+  if (target === "codex" && !isCodexModel(id))
     throw new CnError(
-      `Codex supports OpenAI models only for now. Run cn models codex to see them.`,
+      `Codex supports GPT-5.6 and newer models through Concentrate for now. Run cn models codex to see them.`,
       EXIT.USAGE,
     );
   let catalog: Model[];

@@ -1,7 +1,8 @@
 # Concentrate CLI
 
 > **Beta.** `cn` is under active development. Expect rough edges, and please
-> report anything that doesn't work. Codex currently supports OpenAI models only.
+> report anything that doesn't work. Codex currently supports GPT-5.6 and newer
+> models.
 
 Use one Concentrate API key with your favorite coding tools. `cn` launches them
 through Concentrate so your model access and usage stay in one place, and you
@@ -18,7 +19,7 @@ and the coding tools you want to use installed on your `PATH`.
 | OpenCode                     | Works                                                     |
 | Pi                           | Works                                                     |
 | GitHub Copilot CLI           | Works. Run `cn copilot`.                                  |
-| Codex                        | OpenAI models only for now. More models coming soon.      |
+| Codex                        | GPT-5.6 and newer models for now. More coming soon.       |
 | Cursor (desktop)             | Work in progress. Set up with `cn configure cursor`.      |
 | GitHub Copilot app (desktop) | Works (macOS). Set up with `cn configure copilot-app`.    |
 | Zed                          | Works. Set up with `cn configure zed`.                    |
@@ -81,8 +82,13 @@ while you run through `cn`.
 - Context window, output limits, and reasoning effort follow the model you pick,
   including when you switch models during a session. This needs Claude Code
   2.1.287 or newer.
-- Your regular Claude Code settings are not changed by `cn claude`, even if you
-  switch models inside the session.
+- Your default model and connection settings are not changed by `cn claude`,
+  even if you switch models inside the session.
+- Skills, plugins, settings, `CLAUDE.md` and other customizations are shared
+  with your Claude folder, so what you add under `cn claude` is there in plain
+  `claude` too. `cn claude-sync off` gives `cn claude` its own copy instead: new things
+  from your Claude setup are added, and what you add under `cn claude` stays
+  there.
 - Claude.ai connectors belong to a subscription login, so they are turned off
   while you run through `cn`.
 - Claude Code's cost estimates (`/cost`, the status line) use its own price list,
@@ -91,7 +97,7 @@ while you run through `cn`.
 
 ## Codex
 
-- Works with OpenAI models for now. More models are coming soon.
+- Works with GPT-5.6 and newer models for now. More models are coming soon.
 - The default model is the newest GPT Terra model. Pick another with `cn model codex`.
 - Conversations you start with `cn codex` can be reopened with plain `codex resume`.
   `cn` offers to set that up the first time you run it. It doesn't change your
@@ -193,9 +199,8 @@ cn claude continue              # Continue the latest one
 A resumed conversation starts on that tool's default model. Add `--model <id>` to
 use another. You can resume a saved conversation after hitting a subscription's
 usage limit; new requests then go through Concentrate at API rates. Choose a model
-that fits the conversation's size. Codex is the exception for now: newer versions
-won't move a subscription conversation to Concentrate (see
-[known issues](ISSUES.md#codex)).
+that fits the conversation's size. For a conversation started in plain `codex`,
+cn first moves it to Concentrate; `cn reset codex` moves it back.
 
 ## Use a tool's normal command
 
@@ -235,6 +240,7 @@ since. Save your key first with `cn key`.
 | `cn key`              | Replace your saved API key                      |
 | `cn logout`           | Sign out and remove your saved API key          |
 | `cn baa [on\|off]`    | Show only models covered by a BAA               |
+| `cn claude-sync [on\|off]` | Share `cn claude` customizations with your Claude folder |
 | `cn doctor [<tool>]`  | Check your setup, or test a tool's live route   |
 | `cn update`           | Update cn and refresh configured tools          |
 | `cn refresh`          | Refresh configured tools with the latest models |
