@@ -13,6 +13,10 @@
   model that supports tool calls, with prompt caching on (including Claude).
   On macOS the key is saved in the keychain for Zed. `cn reset zed` removes
   it.
+- `cn claude` keeps WebSearch and MCP tools working with non-Claude models,
+  including after a `/model` switch, and runs auto mode checks on the model
+  you're using. It also handles `--advisor`, `--bg` and sign-in-only flags,
+  and keeps the prompt cache reusable across requests.
 
 ## 0.1.6 (2026-11-22)
 
