@@ -52,6 +52,9 @@ const listNames = (names: string[]) =>
 // Provider routing in the user's settings would outrank Concentrate, so it is
 // removed from cn's copies. Returns the names that were set to something, and
 // the env names those settings still choose.
+// The model Claude Code uses for auto mode checks on gateways by default.
+const CLAUDE_CODE_CLASSIFIER_DEFAULT = "claude-sonnet-5";
+
 // Settings for every cn claude session; the user's own value wins.
 const GATEWAY_ENV: Record<string, string> = {
   // /model can switch to a non-Claude model at any time, and those can't load
@@ -147,11 +150,9 @@ const adapter: Harness = {
     // A resumed session already has an ID, so nothing is remembered for it.
     const sessionId = resumes(forwarded) || background ? null : randomUUID();
     // The key travels in the child's environment only, under a name only cn's helper reads.
-    // Non-Claude sessions run auto mode checks on their own model, not Claude
-    // Code's default. The caller can choose another explicitly. Needs 2.1.302+.
-    const classifierModel =
-      env.CLAUDE_CODE_AUTO_MODE_MODEL ||
-      (/claude-/i.test(model) ? undefined : model);
+    // Auto mode checks run on the session's current model, following /model.
+    // The caller can choose another explicitly. Needs 2.1.302+.
+    const classifierModel = env.CLAUDE_CODE_AUTO_MODE_MODEL;
     // Seed the startup window, then a session-only mod follows model switches.
     // An explicit user override stays fixed and takes priority.
     const catalogModel =
@@ -177,6 +178,12 @@ const adapter: Harness = {
     settings.env.ENABLE_CLAUDEAI_MCP_SERVERS = claudeAiConnectors;
     if (autoModeServer !== undefined)
       settings.env.CLAUDE_CODE_AUTO_MODE_SERVER = autoModeServer;
+    // Claude Code otherwise sends auto mode checks to claude-sonnet-5 on
+    // gateways. Leaving it out of the allowed models makes them use the
+    // session's current model instead.
+    settings.availableModels = [
+      ...new Set([model, ...available.map((entry) => entry.id)]),
+    ].filter((id) => id !== CLAUDE_CODE_CLASSIFIER_DEFAULT || id === model);
     // The fresh session plugin takes precedence over any saved catalog/plugin.
     settings.enabledPlugins = { "cn-context@concentrate-cn": false };
     if (classifierModel)

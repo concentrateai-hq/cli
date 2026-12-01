@@ -85,7 +85,7 @@ test.each([
   "gpt-6-luna",
   "openai/gpt-6-luna",
 ])(
-  "claude launches non-Claude models with the same classifier, including provider-pinned models: %s",
+  "claude lets auto mode checks follow the session's model, including provider-pinned models: %s",
   (model) => {
     const { bin, env } = setup();
     const record = fakeTool(bin, "claude");
@@ -93,10 +93,13 @@ test.each([
     expect(result.status, result.stderr).toBe(0);
     const seen = record();
     expect(seen.env.ANTHROPIC_MODEL).toBe(model);
-    expect(seen.env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(model);
-    expect(JSON.parse(seen.args[1]).env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(
-      model,
-    );
+    expect(seen.env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(undefined);
+    const settings = JSON.parse(seen.args[1]);
+    expect(settings.env.CLAUDE_CODE_AUTO_MODE_MODEL).toBe(undefined);
+    // Claude Code's gateway default for the checks is left out, so they use
+    // the current model; the launch model stays allowed.
+    expect(settings.availableModels).not.toContain("claude-sonnet-5");
+    expect(settings.availableModels).toContain(model);
   },
 );
 
