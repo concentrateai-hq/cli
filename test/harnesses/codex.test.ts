@@ -6,6 +6,7 @@ import {
   runCn,
   tempDir,
   setup,
+  writeCatalog,
   writeOrgServers,
 } from "../helpers.js";
 import { modelsFor } from "../../src/lib/catalog.js";
@@ -55,35 +56,83 @@ test("codex runs without the shared background server", () => {
   expect(record().args).toContain("--no-daemon");
 });
 
-test("codex is limited to OpenAI models", async () => {
+test("codex offers only GPT-5.6 and newer models", async () => {
   const models = [
     { id: "gpt-5.5", codex: true, chat_candidate: true },
+    { id: "gpt-5.6-sol", codex: true, chat_candidate: true },
+    { id: "azure/gpt-6.1-terra", codex: true, chat_candidate: true },
+    { id: "gpt-6", codex: true, chat_candidate: true },
+    { id: "gpt-5", codex: true, chat_candidate: true },
+    { id: "gpt-4.1", codex: true, chat_candidate: true },
     { id: "o3", codex: true, chat_candidate: true },
     { id: "gpt-oss-120b", codex: true, chat_candidate: true },
-    { id: "grok-4.7", codex: true, chat_candidate: true },
+    { id: "claude-sonnet-5-5", codex: true, chat_candidate: true },
     { id: "gemini-3.8-flash", codex: true, chat_candidate: true },
   ];
-  expect(modelsFor("codex", models)).toMatchObject([
-    { id: "gpt-5.5" },
-    { id: "o3" },
+  const offered = modelsFor("codex", models);
+  expect(offered).toHaveLength(3);
+  expect(offered).toMatchObject([
+    { id: "gpt-5.6-sol" },
+    { id: "azure/gpt-6.1-terra" },
+    { id: "gpt-6" },
   ]);
 });
 
-test("a saved non-OpenAI Codex default falls back, and --model refuses one", () => {
+test.each(["grok-4.7", "gpt-5.5"])(
+  "a saved %s Codex default falls back, and --model refuses it",
+  (model) => {
+    const { bin, env } = setup();
+    const record = fakeTool(bin, "codex");
+    fs.writeFileSync(
+      path.join(env.CN_CONFIG_HOME, "config.json"),
+      JSON.stringify({ models: { codex: model } }),
+      { mode: 0o600 },
+    );
+    const result = runCn(["codex", "--", "exec", "hi"], { env });
+    expect(result.status, result.stderr).toBe(0);
+    const { args } = record();
+    expect(args[args.indexOf("-m") + 1]).toBe("gpt-6.1-terra");
+    const refused = runCn(["codex", "--model", model], { env });
+    expect(refused.status).toBe(2);
+    expect(refused.stderr).toContain(
+      `Codex supports GPT-5.6 and newer models through Concentrate for now. ${model} is not supported.`,
+    );
+  },
+);
+
+test("codex --model accepts a provider-prefixed GPT-5.6 model", () => {
   const { bin, env } = setup();
   const record = fakeTool(bin, "codex");
-  fs.writeFileSync(
-    path.join(env.CN_CONFIG_HOME, "config.json"),
-    JSON.stringify({ models: { codex: "grok-4.7" } }),
-    { mode: 0o600 },
+  const result = runCn(
+    ["codex", "--model", "azure/gpt-5.6-sol", "--", "exec", "hi"],
+    { env },
   );
-  const result = runCn(["codex", "--", "exec", "hi"], { env });
   expect(result.status, result.stderr).toBe(0);
   const { args } = record();
-  expect(args[args.indexOf("-m") + 1]).toBe("gpt-6.1-terra");
-  const refused = runCn(["codex", "--model", "grok-4.7"], { env });
-  expect(refused.status).not.toBe(0);
-  expect(refused.stderr).toMatch(/limited to OpenAI models/);
+  expect(args[args.indexOf("-m") + 1]).toBe("azure/gpt-5.6-sol");
+});
+
+test("codex stops with a clear message when the key has no GPT-5.6 or newer model", () => {
+  const { bin, config, env } = setup();
+  fakeTool(bin, "codex");
+  writeCatalog(config, [
+    { id: "gpt-5.5", name: "GPT-5.5", codex: true, chat_candidate: true },
+  ]);
+  const result = runCn(["codex", "--", "exec", "hi"], { env });
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain(
+    "Codex supports GPT-5.6 and newer models through Concentrate for now, and none are available to this key. Run cn models to see the models it can use.",
+  );
+});
+
+test("cn model codex refuses an older GPT model and saves nothing", () => {
+  const { config, env } = setup();
+  const result = runCn(["model", "codex", "gpt-5.5"], { env });
+  expect(result.status).toBe(2);
+  expect(result.stderr).toContain(
+    "Codex supports GPT-5.6 and newer models through Concentrate for now. Run cn models codex to see them.",
+  );
+  expect(fs.existsSync(path.join(config, "config.json"))).toBe(false);
 });
 
 test("codex resumes directly with the original session ID and Concentrate settings", () => {

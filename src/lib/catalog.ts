@@ -10,7 +10,7 @@ import { isRecord, record, positiveTokens } from "./validation.js";
 import path from "node:path";
 
 import { CnError } from "./errors.js";
-import { cleanText, isModelId, isOpenAiModel } from "./safe.js";
+import { cleanText, isCodexModel, isModelId } from "./safe.js";
 import {
   configDir,
   DEFAULT_MODELS,
@@ -408,7 +408,7 @@ export function modelsFor(harness: HarnessId, models: Model[]) {
   models = routingModels(models);
   if (harness === "claude") return models.filter((m) => m.claude);
   if (harness === "codex")
-    return models.filter((m) => m.codex && isOpenAiModel(m.id));
+    return models.filter((m) => m.codex && isCodexModel(m.id));
   return models.filter((m) => m.chat_candidate);
 }
 

@@ -84,14 +84,19 @@ test("source install produces a self-contained CLI and launches all four adapter
       .version,
   );
   expect(run(["--help"]).stdout).toMatch(/claude, codex, opencode, pi/);
-  const models = [model("small"), model("large")];
+  const models = [model("gpt-6-small"), model("gpt-6-large")];
   writeJson(path.join(env.CN_CONFIG_HOME, "catalog.json"), {
     version: 6,
     fetchedAt: Date.now() / 1000,
     models,
   });
   writePreferences(
-    { claude: "small", codex: "small", opencode: "small", pi: "small" },
+    {
+      claude: "gpt-6-small",
+      codex: "gpt-6-small",
+      opencode: "gpt-6-small",
+      pi: "gpt-6-small",
+    },
     env,
   );
   const launch = (name) => {

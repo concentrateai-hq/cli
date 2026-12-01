@@ -29,3 +29,11 @@ export function isApiKey(value: unknown): value is string {
 // A saved pinned choice may carry a provider prefix, such as "azure/gpt-5.5".
 export const isOpenAiModel = (id: string) =>
   OPENAI_MODEL.test(id.split("/").pop() ?? id);
+
+// GPT-5.6 and later run in Codex's code mode, which loads tools on demand
+// through Concentrate. Older models would send every tool on each request.
+export const isCodexModel = (id: string) => {
+  const [, major, minor] =
+    /^gpt-(\d+)(?:\.(\d+))?(?:-|$)/.exec(id.split("/").pop() ?? id) ?? [];
+  return Number(major) > 5 || (Number(major) === 5 && Number(minor ?? 0) >= 6);
+};

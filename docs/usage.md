@@ -95,9 +95,10 @@ Until you choose a model with `cn model <tool>`, each tool starts on the newest
 model in its tier: Claude Sonnet for Claude Code, GPT Terra for Codex, and
 DeepSeek Flash for OpenCode and Pi.
 
-Codex is limited to OpenAI models (`gpt-*`, `o<n>`) for now, defaulting to
-the newest GPT Terra model. A saved non-OpenAI default falls back to that model, and
-`cn codex --model <non-OpenAI id>` is refused.
+Codex is limited to GPT-5.6 and newer models for now, defaulting to the newest
+GPT Terra model. They load MCP and app tools on demand. A saved default for any
+other model falls back to the newest GPT Terra model, and `cn codex --model <id>`
+refuses any other model.
 
 ```sh
 cn model claude                 # Change Claude Code's default model

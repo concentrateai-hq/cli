@@ -219,7 +219,9 @@ test("cn model refuses a model the tool can't use, and saves nothing", () => {
   ]);
   const codex = runCn(["model", "codex", "deepseek-v4-1-flash"], { env });
   expect(codex.status).toBe(2);
-  expect(codex.stderr).toMatch(/Codex supports OpenAI models only/);
+  expect(codex.stderr).toMatch(
+    /Codex supports GPT-5.6 and newer models through Concentrate for now\. Run cn models codex/,
+  );
   const unknown = runCn(["model", "pi", "not-a-real-model"], { env });
   expect(unknown.status).toBe(2);
   expect(unknown.stderr).toMatch(

@@ -17,7 +17,7 @@ import {
   routingModelId,
 } from "../catalog.js";
 import { CnError, EXIT } from "../errors.js";
-import { isOpenAiModel } from "../safe.js";
+import { isCodexModel } from "../safe.js";
 import { getHarness } from "../harnesses/registry.js";
 import {
   readPreferences,
@@ -148,9 +148,9 @@ export async function launch(
   if (sessionArgs === null) return 0;
   forwarded = sessionArgs;
 
-  if (harnessId === "codex" && override && !isOpenAiModel(override))
+  if (harnessId === "codex" && override && !isCodexModel(override))
     throw new CnError(
-      `Codex is limited to OpenAI models for now. ${override} is not supported.`,
+      `Codex supports GPT-5.6 and newer models through Concentrate for now. ${override} is not supported.`,
       EXIT.USAGE,
     );
   // Awaited after the catalog, so a stray rejection must not go unhandled.
@@ -167,10 +167,12 @@ export async function launch(
   const wanted = override || readPreferences(env)[harnessId];
   const catalogLoaded = catalog !== undefined;
   const model = catalog ? routingModelId(catalog, wanted) : wanted;
-  const available = ensureModel(
-    catalog ? modelsFor(harnessId, catalog) : [],
-    model,
-  );
+  const offered = catalog ? modelsFor(harnessId, catalog) : [];
+  if (harnessId === "codex" && catalog?.length && !offered.length)
+    throw new CnError(
+      "Codex supports GPT-5.6 and newer models through Concentrate for now, and none are available to this key. Run cn models to see the models it can use.",
+    );
+  const available = ensureModel(offered, model);
 
   if (tty && isResume(harnessId, forwarded))
     console.error(

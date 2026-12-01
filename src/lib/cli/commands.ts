@@ -31,7 +31,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { CnError, EXIT } from "../errors.js";
 import { errorMessage } from "../validation.js";
-import { isApiKey, isOpenAiModel } from "../safe.js";
+import { isApiKey, isCodexModel } from "../safe.js";
 import { getHarness, listHarnesses } from "../harnesses/registry.js";
 import { which } from "./launch.js";
 import { ask, askHidden } from "./prompt.js";
@@ -610,9 +610,9 @@ async function checkModelChoice(
   id: string,
   env: Environment,
 ) {
-  if (target === "codex" && !isOpenAiModel(id))
+  if (target === "codex" && !isCodexModel(id))
     throw new CnError(
-      `Codex supports OpenAI models only for now. Run cn models codex to see them.`,
+      `Codex supports GPT-5.6 and newer models through Concentrate for now. Run cn models codex to see them.`,
       EXIT.USAGE,
     );
   let catalog: Model[];

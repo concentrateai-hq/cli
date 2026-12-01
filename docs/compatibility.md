@@ -44,6 +44,8 @@ Pi receives per-model `contextWindow`, `maxTokens`, input modalities, and reason
 
 ## Codex model capabilities
 
+cn lists GPT-5.6 and newer models for Codex for now. Codex runs them in code mode, so MCP and app tools load on demand.
+
 cn reads the installed Codex client's bundled catalog with `codex debug models --bundled`, uses its standard `gpt-5.5` entry (or another standard entry) as a template, and passes the resulting file through `model_catalog_json`. This preserves the installed client's instructions, tool configuration, and catalog fields instead of inventing a schema. If no suitable template is available, catalog preparation fails and the launcher warns before using the normal picker.
 
 The generated catalog replaces the model ID, context window, image support, and advertised reasoning levels. Context expansion is capped at the advertised window; OpenAI-specific response transport, hosted search, and speed tiers are disabled for Concentrate. The default effort prefers `medium`, then `low`, then the first supported level. Explicitly non-reasoning models have no reasoning choices. Missing context uses the bundled template's fallback; missing effort metadata offers no invented levels.
