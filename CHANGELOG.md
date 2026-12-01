@@ -4,7 +4,9 @@
 
 - `cn claude` shares skills, plugins, commands, agents, `CLAUDE.md` and other
   customizations with your Claude folder, so what you add under `cn claude` is
-  in plain `claude` too. `cn claude-sync off` (or Claude sync in `cn settings`)
+  in plain `claude` too. Settings sync both ways as well, so a plugin enabled
+  under `cn claude` is enabled in plain `claude`; the model choice and
+  `cn claude`'s connection settings stay separate. `cn claude-sync off` (or Claude sync in `cn settings`)
   gives `cn claude` its own copy instead: new things from your Claude folder are
   added at each launch, and what you add under `cn claude` stays there.
 - GitHub Copilot CLI support. `cn copilot` starts Copilot CLI on Concentrate,

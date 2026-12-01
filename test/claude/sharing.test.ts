@@ -92,17 +92,20 @@ test("a plugin installed under cn stays enabled, and plain claude can find it", 
   expect(
     readJson(path.join(plugins, "known_marketplaces.json")).m.installLocation,
   ).toBe(path.join(plugins, "marketplaces", "m"));
-  // Settings are never written back to the user's file.
+  // The plugin and marketplace reach the user's settings; cn's model does not.
   expect(readJson(path.join(source, "settings.json"))).toStrictEqual({
     model: "opus",
-    enabledPlugins: { "mine@official": true },
+    enabledPlugins: { "mine@official": true, "tool@m": true },
+    extraKnownMarketplaces: {
+      m: { source: { source: "github", repo: "a/m" } },
+    },
   });
   launch(env);
   const settings = readJson(path.join(profile, "settings.json"));
-  expect(settings.model).toBe("opus");
+  expect(settings.model).toBe("cn-only");
   expect(settings.enabledPlugins).toStrictEqual({
-    "tool@m": true,
     "mine@official": true,
+    "tool@m": true,
   });
   expect(Object.keys(settings.extraKnownMarketplaces)).toStrictEqual(["m"]);
   // It stays on later launches too.
@@ -448,4 +451,205 @@ test("Claude sync is on by default", () => {
   expect(fs.lstatSync(path.join(profile, "CLAUDE.md")).isSymbolicLink()).toBe(
     true,
   );
+});
+
+const settingsFiles = (source: string, profile: string) => ({
+  user: path.join(source, "settings.json"),
+  cn: path.join(profile, "settings.json"),
+});
+
+test("settings changed on either side reach the other, entry by entry", () => {
+  const { source, env, profile } = setup("cn-settings-both-");
+  const { user, cn } = settingsFiles(source, profile);
+  write(user, {
+    theme: "dark",
+    enabledPlugins: { "a@m": true, "b@m": true },
+    permissions: { allow: ["Bash(ls)"] },
+    env: { MY_FLAG: "1" },
+    statusLine: { type: "command", command: "mine" },
+  });
+  const session = prepareClaudeProfile(env);
+  // What Claude saves when a plugin is enabled and a rule added under cn.
+  write(cn, {
+    ...readJson(cn),
+    enabledPlugins: { "a@m": true, "b@m": true, "c@m": true },
+    permissions: { allow: ["Bash(ls)", "Bash(git status)"] },
+  });
+  // Meanwhile, in plain claude: a plugin turned off and an env value added.
+  write(user, {
+    ...readJson(user),
+    enabledPlugins: { "a@m": false, "b@m": true },
+    env: { MY_FLAG: "1", OTHER: "2" },
+  });
+  session.cleanup();
+  const expected = {
+    theme: "dark",
+    enabledPlugins: { "a@m": false, "b@m": true, "c@m": true },
+    permissions: { allow: ["Bash(ls)", "Bash(git status)"] },
+    env: { MY_FLAG: "1", OTHER: "2" },
+    statusLine: { type: "command", command: "mine" },
+  };
+  expect(readJson(user)).toStrictEqual(expected);
+  expect(readJson(cn)).toStrictEqual(expected);
+  // A later change in plain claude, including a deletion, reaches cn's copy.
+  write(user, { ...expected, enabledPlugins: { "b@m": true, "c@m": false } });
+  launch(env);
+  expect(readJson(cn).enabledPlugins).toStrictEqual({
+    "b@m": true,
+    "c@m": false,
+  });
+});
+
+test("a setting changed on both sides keeps the user's", () => {
+  const { source, env, profile } = setup("cn-settings-conflict-");
+  const { user, cn } = settingsFiles(source, profile);
+  write(user, { theme: "dark", enabledPlugins: { "a@m": true } });
+  launch(env);
+  write(cn, { theme: "light", enabledPlugins: { "a@m": false } });
+  write(user, { theme: "daltonized", enabledPlugins: {} });
+  launch(env);
+  const expected = { theme: "daltonized", enabledPlugins: {} };
+  expect(readJson(user)).toStrictEqual(expected);
+  expect(readJson(cn)).toStrictEqual(expected);
+});
+
+test("cn's model and connection settings never reach the user's file", () => {
+  const { source, env, profile } = setup("cn-settings-own-");
+  const { user, cn } = settingsFiles(source, profile);
+  const mine = {
+    model: "opus",
+    apiKeyHelper: "my-helper",
+    env: { ANTHROPIC_BASE_URL: "https://mine", KEEP: "1" },
+    unrelated: { nested: [1, 2] },
+  };
+  write(user, mine);
+  const before = read(user);
+  launch(env);
+  // What /model and Claude save under cn, plus cn's own plugin entry.
+  write(cn, {
+    ...readJson(cn),
+    model: "deepseek-v4",
+    availableModels: ["x"],
+    modelPicker: { options: [] },
+    apiKeyHelper: "printenv CN_CLAUDE_KEY",
+    enabledPlugins: { "cn-context@concentrate-cn": true },
+    extraKnownMarketplaces: { "concentrate-cn": { source: {} } },
+    env: {
+      KEEP: "1",
+      ANTHROPIC_MODEL: "deepseek-v4",
+      ANTHROPIC_API_KEY: "",
+      CLAUDE_CODE_AUTO_MODE_MODEL: "deepseek-v4",
+      ENABLE_CLAUDEAI_MCP_SERVERS: "false",
+      CN_CLAUDE_KEY: "secret",
+    },
+  });
+  launch(env);
+  expect(read(user)).toBe(before);
+  // The user's own connection settings are not copied into cn's either.
+  const copy = readJson(cn);
+  expect(copy.model).toBe("deepseek-v4");
+  expect(copy.apiKeyHelper).toBe("printenv CN_CLAUDE_KEY");
+  expect(copy.env.ANTHROPIC_BASE_URL).toBeUndefined();
+  expect(copy.unrelated).toStrictEqual({ nested: [1, 2] });
+});
+
+test("the user's settings are backed up before cn changes them", () => {
+  const { source, env, profile, backups } = setup("cn-settings-backup-");
+  const { user, cn } = settingsFiles(source, profile);
+  write(user, { theme: "dark" });
+  const before = read(user);
+  launch(env);
+  expect(fs.existsSync(backups)).toBe(false); // nothing changed yet
+  write(cn, { theme: "dark", enabledPlugins: { "c@m": true } });
+  launch(env);
+  expect(readJson(user).enabledPlugins).toStrictEqual({ "c@m": true });
+  const saved = fs.readdirSync(backups);
+  expect(saved).toHaveLength(1);
+  expect(saved[0]).toMatch(/^settings\.json\./);
+  expect(read(path.join(backups, saved[0] ?? ""))).toBe(before);
+});
+
+test("a user settings file that cannot be read is left alone", () => {
+  const { source, env, profile } = setup("cn-settings-damaged-");
+  const { user, cn } = settingsFiles(source, profile);
+  write(user, { theme: "dark" });
+  launch(env);
+  write(user, "{ not json");
+  write(cn, { theme: "dark", enabledPlugins: { "c@m": true } });
+  const errors: string[] = [];
+  const original = console.error;
+  console.error = (message: string) => errors.push(message);
+  try {
+    launch(env);
+  } finally {
+    console.error = original;
+  }
+  expect(read(user)).toBe("{ not json");
+  expect(readJson(cn).enabledPlugins).toStrictEqual({ "c@m": true });
+  expect(errors).toHaveLength(1);
+});
+
+test("with Claude sync off, cn's settings changes stay in its copy until sync is turned on", () => {
+  const { source, env, profile } = setup("cn-settings-off-on-");
+  const { user, cn } = settingsFiles(source, profile);
+  write(user, { theme: "dark", enabledPlugins: { "a@m": true } });
+  setSync(env, false);
+  launch(env);
+  write(cn, { theme: "dark", enabledPlugins: { "a@m": true, "c@m": true } });
+  write(user, { theme: "light", enabledPlugins: { "a@m": true } });
+  launch(env);
+  expect(read(user)).toBe(
+    JSON.stringify({ theme: "light", enabledPlugins: { "a@m": true } }),
+  );
+  expect(readJson(cn)).toStrictEqual({
+    theme: "light",
+    enabledPlugins: { "a@m": true, "c@m": true },
+  });
+  setSync(env, true);
+  launch(env);
+  expect(readJson(user)).toStrictEqual({
+    theme: "light",
+    enabledPlugins: { "a@m": true, "c@m": true },
+  });
+});
+
+test("plugins enabled under an older cn reach the user's settings", () => {
+  const { source, env, profile, root } = setup("cn-settings-legacy-");
+  const { user, cn } = settingsFiles(source, profile);
+  // What an older cn left: its copy, and a record of the user's plugins.
+  write(user, {
+    theme: "light",
+    enabledPlugins: { "frontend-design@official": true },
+  });
+  write(cn, {
+    theme: "dark",
+    model: "deepseek-v4",
+    enabledPlugins: {
+      "code-review@official": true,
+      "frontend-design@official": true,
+    },
+  });
+  write(path.join(root, "cn", "claude-user-settings.json"), {
+    "settings.json": {
+      enabledPlugins: ["frontend-design@official"],
+      extraKnownMarketplaces: [],
+    },
+  });
+  launch(env);
+  // The user's newer theme wins; cn's plugin is added.
+  expect(readJson(user)).toStrictEqual({
+    theme: "light",
+    enabledPlugins: {
+      "frontend-design@official": true,
+      "code-review@official": true,
+    },
+  });
+  expect(readJson(cn)).toStrictEqual({
+    theme: "light",
+    model: "deepseek-v4",
+    enabledPlugins: {
+      "code-review@official": true,
+      "frontend-design@official": true,
+    },
+  });
 });

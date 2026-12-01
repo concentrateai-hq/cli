@@ -11,8 +11,9 @@ import {
   linkShared,
   removeStale,
 } from "./claude-share.js";
+import { SETTINGS_FILES, syncSettings } from "./claude-settings.js";
 import type { Environment, McpServers } from "../types.js";
-import { errorCode, isRecord, record } from "../validation.js";
+import { isRecord, record } from "../validation.js";
 
 const shellQuote = (value: string) => `'${value.replaceAll("'", "'\\''")}'`;
 
@@ -116,58 +117,6 @@ function carryApprovals(
   state.projects = projects;
 }
 
-// Claude saves the theme picked in its welcome to settings.json. Keep it when
-// the user's own settings choose none, so the theme picker does not return.
-function keepTheme(file: string, previous: string | null) {
-  const theme = previous ? record(readQuietly(previous)).theme : undefined;
-  if (typeof theme !== "string") return;
-  let settings: unknown = {};
-  if (fs.existsSync(file)) {
-    settings = readQuietly(file);
-    if (!isRecord(settings) || "theme" in settings) return; // leave it as is
-  }
-  fs.writeFileSync(
-    file,
-    JSON.stringify({ ...record(settings), theme }, null, 2) + "\n",
-    { mode: 0o600 },
-  );
-}
-
-// Plugins installed and marketplaces added under cn are saved in the profile's
-// settings, which are copied afresh from the user's at each launch. Carry the
-// entries the user's file did not have at the last launch, so one removed
-// there stays removed. The user's file wins; nothing is written back to it.
-const CARRIED = ["enabledPlugins", "extraKnownMarketplaces"];
-function carrySettings(
-  file: string,
-  previous: string | undefined,
-  had: unknown,
-) {
-  const user = fs.existsSync(file) ? readQuietly(file) : {};
-  if (!isRecord(user)) return undefined; // damaged: left as Claude would see it
-  const seen = Object.fromEntries(
-    CARRIED.map((key) => [key, Object.keys(record(user[key]))]),
-  );
-  const before = previous ? record(readQuietly(previous)) : {};
-  let changed = false;
-  for (const key of CARRIED) {
-    if (user[key] !== undefined && !isRecord(user[key])) continue;
-    // No record yet (first launch on this version): carry what the user lacks.
-    const userHad = isRecord(had) ? list(had[key]) : seen[key];
-    const added = Object.entries(record(before[key])).filter(
-      ([name]) => !userHad.includes(name) && !seen[key].includes(name),
-    );
-    if (!added.length) continue;
-    user[key] = { ...Object.fromEntries(added), ...record(user[key]) };
-    changed = true;
-  }
-  if (changed)
-    fs.writeFileSync(file, JSON.stringify(user, null, 2) + "\n", {
-      mode: 0o600,
-    });
-  return seen;
-}
-
 export const claudeProfileDir = (env: Environment) =>
   path.join(configDir(env), "claude-profile");
 
@@ -188,56 +137,54 @@ export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
   );
   // Old copies are deleted at exit, not at launch, to keep startup fast.
   const old: string[] = [];
+  const sharing = {
+    directory,
+    source,
+    backups: path.join(configDir(env), "claude-profile-backups"),
+    scratch,
+    old,
+  };
+  // On, settings sync both ways, except each side's model and connection
+  // (see claude-settings.ts). Off, the user's changes reach cn's copy only.
+  const recordFile = path.join(configDir(env), "claude-user-settings.json");
+  const syncAllSettings = (launching: boolean) => {
+    const had = record(readQuietly(recordFile));
+    const synced = { ...record(had.synced) };
+    const next: Record<string, unknown> = { ...had, synced };
+    for (const name of SETTINGS_FILES) {
+      const base = syncSettings(
+        sharing,
+        name,
+        { base: synced[name], legacy: had[name] },
+        { writeUser: sync, warn: launching },
+      );
+      if (base === undefined) continue;
+      synced[name] = base;
+      delete next[name]; // the record of older versions
+    }
+    writeJson(recordFile, next);
+  };
   const cleanup = () => {
     for (const file of [ended, ...old])
       fs.rmSync(file, { recursive: true, force: true });
+    if (!sync) return;
     try {
-      if (sync) fixPluginPaths(directory, source); // so plain claude finds them now
+      fixPluginPaths(directory, source); // so plain claude finds them now
+      syncAllSettings(false);
     } catch {
-      // fixed at the next launch
+      // done at the next launch
     }
   };
   try {
     fs.mkdirSync(directory, { recursive: true, mode: 0o700 });
     removeStale(directory);
-    const sharing = {
-      directory,
-      source,
-      backups: path.join(configDir(env), "claude-profile-backups"),
-      scratch,
-      old,
-    };
     // On, customizations are shared through links, so what is installed or
     // edited under cn is in the user's own setup too. Off, cn keeps its own
     // copy: the user's new things are added, and cn's own stay.
     for (const name of [...SHARED_DIRS, ...SHARED_FILES])
       (sync ? linkShared : copyShared)(sharing, name);
     if (sync) fixPluginPaths(directory, source);
-    // Settings are copies: cn's model and connection must not reach the
-    // user's. Do not copy credentials: this profile uses cn's key helper.
-    const recordFile = path.join(configDir(env), "claude-user-settings.json");
-    const had = record(readQuietly(recordFile));
-    const seen: Record<string, unknown> = {};
-    const previous: Record<string, string> = {};
-    for (const name of ["settings.json", "settings.local.json"]) {
-      const from = path.join(source, name);
-      const to = path.join(directory, name);
-      const aside = scratch(name);
-      try {
-        fs.renameSync(to, aside);
-        old.push(aside);
-        previous[name] = aside;
-      } catch (error) {
-        if (errorCode(error) !== "ENOENT") throw error;
-      }
-      if (fs.existsSync(from)) fs.copyFileSync(from, to);
-      seen[name] = carrySettings(to, previous[name], had[name]);
-    }
-    writeJson(recordFile, seen);
-    keepTheme(
-      path.join(directory, "settings.json"),
-      previous["settings.json"] ?? null,
-    );
+    syncAllSettings(true);
     // An explicit CLAUDE_CONFIG_DIR moves Claude's global state file into it.
     const global = env.CLAUDE_CONFIG_DIR
       ? path.join(source, ".claude.json")

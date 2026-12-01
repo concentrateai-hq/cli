@@ -51,7 +51,7 @@ const readJson = (file: string): unknown => {
 
 // Replaces a file of the user's in one step, keeping its mode. A link is
 // followed, so dotfile setups keep pointing where they did.
-function writeAtomic(
+export function writeAtomic(
   file: string,
   data: string | Buffer,
   fallbackMode = 0o644,
@@ -133,7 +133,7 @@ export interface Sharing {
   old: string[];
 }
 
-function backup(sharing: Sharing, name: string, file: string) {
+export function backup(sharing: Sharing, name: string, file: string) {
   fs.mkdirSync(sharing.backups, { recursive: true, mode: 0o700 });
   fs.copyFileSync(
     file,

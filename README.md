@@ -81,11 +81,11 @@ while you run through `cn`.
 - Context window, output limits, and reasoning effort follow the model you pick,
   including when you switch models during a session. This needs Claude Code
   2.1.287 or newer.
-- Your regular Claude Code settings are not changed by `cn claude`, even if you
-  switch models inside the session.
-- Skills, plugins, `CLAUDE.md` and other customizations are shared with your
-  Claude folder, so what you add under `cn claude` is there in plain `claude`
-  too. `cn claude-sync off` gives `cn claude` its own copy instead: new things
+- Your default model and connection settings are not changed by `cn claude`,
+  even if you switch models inside the session.
+- Skills, plugins, settings, `CLAUDE.md` and other customizations are shared
+  with your Claude folder, so what you add under `cn claude` is there in plain
+  `claude` too. `cn claude-sync off` gives `cn claude` its own copy instead: new things
   from your Claude setup are added, and what you add under `cn claude` stays
   there.
 - Claude.ai connectors belong to a subscription login, so they are turned off

@@ -60,11 +60,17 @@ and back on with `cn claude-sync on`; the change applies the next time
 `cn claude` starts. Turning it back on adds what `cn claude`'s copy has to your
 Claude folder, keeping the newer `CLAUDE.md` and `keybindings.json` as above.
 Sessions are shared either way.
-Your `settings.json` and `settings.local.json` are copied at each launch and
-never changed by `cn claude`. Plugins enabled and marketplaces added under
-`cn claude` stay in its copy; enable them in plain `claude` with `/plugin` if you
-want them there too. Sign-ins and MCP server approvals made
-under `cn claude` last between launches. Model changes inside `cn claude` therefore do not
+With Claude sync on, your `settings.json` and `settings.local.json` also sync
+both ways, when `cn claude` starts and when it exits: plugins you enable,
+marketplaces, permissions, hooks, theme and other settings changed on either
+side reach the other. If the same setting changed on both sides, yours from
+plain `claude` wins. Your file is saved in `claude-profile-backups/` before
+`cn claude` changes it, and one that cannot be read is left alone. The model
+choice and `cn claude`'s own connection settings (API key helper, model list,
+and `ANTHROPIC_*` and other routing variables in `env`) stay separate on each
+side. With Claude sync off, changes in your settings reach `cn claude`, and
+nothing is written back. Sign-ins and MCP server approvals made under
+`cn claude` last between launches. Model changes inside `cn claude` do not
 change the default model in your ordinary Claude user settings. Claude itself
 chooses how to restore a session's last model when you later resume it normally;
 if it does not recognize that model, it falls back to its normal default.
