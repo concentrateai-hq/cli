@@ -2,6 +2,9 @@
 
 ## 0.1.7 (2026-12-02)
 
+- On macOS, `cn update`, `cn refresh` and `cn key` no longer make the
+  keychain ask for your login password when Zed is set up. cn now changes its
+  Zed key only when the key changes, and leaves a key you saved in Zed alone.
 - **`cn claude` needs Claude Code 2.1.302 or newer.** Older versions stop with
   an update hint; run `claude update`.
 - `cn claude` no longer sets `ANTHROPIC_MODEL`, so `/model` stops warning that
