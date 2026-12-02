@@ -271,19 +271,20 @@ test("Zed Reset keeps the user's other agent settings and models", () => {
   });
 });
 
-test("Zed Reset leaves a keychain key the user saved in Zed before cn", () => {
+test("Zed Configure and Reset leave a keychain key the user saved in Zed before cn", () => {
   const f = fixture();
   fs.writeFileSync(
     path.join(f.env.HOME, "bin", "keychain.json"),
     JSON.stringify({ [`${URL}|Bearer`]: { password: "theirs" } }),
   );
   configureZed(ROOT, KEY, models, f.env, "darwin");
-  expect(f.keychain()[`${URL}|Bearer`].password).toBe(KEY);
+  refreshZedKey(ROOT, NEW_KEY, f.env, "darwin");
+  expect(f.keychain()[`${URL}|Bearer`].password).toBe("theirs");
   resetZed(f.env, "darwin");
-  expect(f.keychain()[`${URL}|Bearer`]).toBeDefined();
+  expect(f.keychain()[`${URL}|Bearer`].password).toBe("theirs");
 });
 
-test("Zed key refresh replaces the keychain copy", () => {
+test("Zed key refresh replaces cn's keychain item instead of changing its access list", () => {
   const f = fixture();
   writeKey(KEY, f.env);
   configureZed(ROOT, KEY, models, f.env, "darwin");
@@ -291,6 +292,37 @@ test("Zed key refresh replaces the keychain copy", () => {
   refreshZedKey(ROOT, NEW_KEY, f.env, "darwin");
   expect(f.keychain()[`${URL}|Bearer`].password).toBe(NEW_KEY);
   expect(f.commandLines()).not.toContain(NEW_KEY);
+  expect(f.commandLines()).not.toContain('"-U"');
+});
+
+test("Zed refresh with an unchanged key leaves the keychain alone", () => {
+  const f = fixture();
+  configureZed(ROOT, KEY, models, f.env, "darwin");
+  fs.rmSync(path.join(f.env.HOME, "bin", "security.log"));
+  configureZed(ROOT, KEY, models, f.env, "darwin");
+  refreshZedKey(ROOT, KEY, f.env, "darwin");
+  expect(f.commandLines()).not.toContain('["-i"]');
+  expect(f.keychain()[`${URL}|Bearer`].password).toBe(KEY);
+});
+
+test("Zed refresh after an older cn replaces its keychain item once", () => {
+  const f = fixture();
+  configureZed(ROOT, KEY, models, f.env, "darwin");
+  // Older versions saved no key fingerprint.
+  const receipt = path.join(
+    f.env.CN_CONFIG_HOME,
+    "tool-setups",
+    "zed",
+    "keychain.json",
+  );
+  const { keyHash, ...older } = JSON.parse(fs.readFileSync(receipt, "utf8"));
+  expect(keyHash).toHaveLength(64);
+  fs.writeFileSync(receipt, JSON.stringify(older));
+  refreshZedKey(ROOT, KEY, f.env, "darwin");
+  expect(f.keychain()[`${URL}|Bearer`].password).toBe(KEY);
+  fs.rmSync(path.join(f.env.HOME, "bin", "security.log"));
+  refreshZedKey(ROOT, KEY, f.env, "darwin");
+  expect(f.commandLines()).not.toContain('["-i"]');
 });
 
 test("refreshConfiguredKey updates Zed's keychain copy with the saved key", () => {
