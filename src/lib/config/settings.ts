@@ -7,13 +7,14 @@ import path from "node:path";
 
 import { isRecord, errorCode, errorMessage, record } from "../validation.js";
 import { CnError } from "../errors.js";
-import { isApiKey, isModelId, isOpenAiModel } from "../safe.js";
+import { isApiKey, isCodexModel, isModelId } from "../safe.js";
 
 export const DEFAULT_MODELS = Object.freeze<Preferences>({
   claude: "claude-sonnet-5-5",
   codex: "gpt-6.1-terra",
   opencode: "deepseek-v4-1-flash",
   pi: "deepseek-v4-1-flash",
+  "copilot-cli": "claude-sonnet-5-5",
 });
 
 export const HARNESS_IDS = Object.freeze(
@@ -30,6 +31,7 @@ const TIERS: Record<HarnessId, RegExp> = {
   codex: /^gpt-\d+(?:\.\d+)?-terra$/,
   opencode: DEEPSEEK_FLASH,
   pi: DEEPSEEK_FLASH,
+  "copilot-cli": CLAUDE_SONNET,
 };
 
 export function newestInTier(tier: RegExp, models: Model[]) {
@@ -139,10 +141,10 @@ export function readPreferences(env: Environment = process.env) {
     models[id] = newestInTier(TIERS[id], cached) ?? models[id];
     const value =
       typeof configured[id] === "string" ? configured[id].trim() : "";
-    // Codex is limited to OpenAI models; anything else falls back to the default.
+    // Codex is limited to newer GPT models; anything else falls back to the default.
     if (
       isModelId(value) &&
-      (id !== "codex" || isOpenAiModel(value)) &&
+      (id !== "codex" || isCodexModel(value)) &&
       (!covered || covered.has(value))
     )
       models[id] = value;
@@ -185,6 +187,21 @@ export function readBaa(env: Environment = process.env) {
 export function writeBaa(baa: boolean, env: Environment = process.env) {
   const file = path.join(configDir(env), "config.json");
   writeJson(file, { ...readJson(file, { private: false }), baa });
+}
+
+// Whether cn claude shares customizations with the user's own Claude folder.
+// On unless turned off.
+export function readClaudeSync(env: Environment = process.env) {
+  const file = path.join(configDir(env), "config.json");
+  return readJson(file, { private: false }).claudeSync !== false;
+}
+
+export function writeClaudeSync(
+  claudeSync: boolean,
+  env: Environment = process.env,
+) {
+  const file = path.join(configDir(env), "config.json");
+  writeJson(file, { ...readJson(file, { private: false }), claudeSync });
 }
 
 // For the paths that replace a key: a damaged saved key is treated as absent so

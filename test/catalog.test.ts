@@ -57,11 +57,11 @@ test("summarize maps integration flags and chat candidacy", () => {
 test("modelsFor filters by the tool's flag", () => {
   const models = [
     { id: "a", claude: true, codex: false, chat_candidate: false },
-    { id: "gpt-b", claude: false, codex: true, chat_candidate: true },
+    { id: "gpt-6-b", claude: false, codex: true, chat_candidate: true },
   ];
   expect(modelsFor("claude", models)).toMatchObject([{ id: "a" }]);
-  expect(modelsFor("codex", models)).toMatchObject([{ id: "gpt-b" }]);
-  expect(modelsFor("pi", models)).toMatchObject([{ id: "gpt-b" }]);
+  expect(modelsFor("codex", models)).toMatchObject([{ id: "gpt-6-b" }]);
+  expect(modelsFor("pi", models)).toMatchObject([{ id: "gpt-6-b" }]);
 });
 
 test("ensureModel appends a selected model that is missing and leaves present ones", () => {
@@ -422,7 +422,10 @@ const raw = (id) => ({
   },
   providers: { a: provider("a"), b: provider("b", 2000) },
 });
-const routedModels = [summarize(raw("gpt-m1")), summarize(raw("gpt-m2"))];
+const routedModels = [
+  summarize(raw("gpt-6.1-m1")),
+  summarize(raw("gpt-6.1-m2")),
+];
 const harnesses = Object.keys(DEFAULT_MODELS);
 
 test("retired routing preference is ignored and removed on the next model save", () => {
@@ -430,24 +433,24 @@ test("retired routing preference is ignored and removed on the next model save",
   const file = path.join(env.CN_CONFIG_HOME, "config.json");
   writeJson(file, {
     autoProvider: false,
-    models: { ...DEFAULT_MODELS, pi: "a/gpt-m1" },
+    models: { ...DEFAULT_MODELS, pi: "a/gpt-6.1-m1" },
   });
-  expect(readPreferences(env).pi).toBe("a/gpt-m1");
-  writePreferences({ ...DEFAULT_MODELS, pi: "gpt-m2" }, env);
-  expect(readPreferences(env).pi).toBe("gpt-m2");
+  expect(readPreferences(env).pi).toBe("a/gpt-6.1-m1");
+  writePreferences({ ...DEFAULT_MODELS, pi: "gpt-6.1-m2" }, env);
+  expect(readPreferences(env).pi).toBe("gpt-6.1-m2");
   expect(Object.hasOwn(readJson(file), "autoProvider")).toBe(false);
 });
 
 test("catalog exposes unique slugs for every tool and retains provider metadata internally", () => {
   expect(routingModels(routedModels)).toMatchObject([
-    { id: "gpt-m1" },
-    { id: "gpt-m2" },
+    { id: "gpt-6.1-m1" },
+    { id: "gpt-6.1-m2" },
   ]);
   expect(routedModels[0].variants[1].context).toBe(2000);
   expect(routedModels[0].variants[0].image).toBe(true);
   expect(routedModels[0].variants[0].reasoning).toBe(true);
   expect(routingModels([routedModels[0], routedModels[0]])).toMatchObject([
-    { id: "gpt-m1" },
+    { id: "gpt-6.1-m1" },
   ]);
 });
 
@@ -455,8 +458,8 @@ test.each(harnesses)(
   "catalog exposes unique slugs for every tool and retains provider metadata internally: %s",
   (harness) => {
     expect(modelsFor(harness, routedModels)).toMatchObject([
-      { id: "gpt-m1" },
-      { id: "gpt-m2" },
+      { id: "gpt-6.1-m1" },
+      { id: "gpt-6.1-m2" },
     ]);
   },
 );
@@ -470,11 +473,13 @@ test("provider entries survive cache round trips and old cache is refreshed", as
   vi.stubGlobal(
     "fetch",
     async () =>
-      new Response(JSON.stringify({ data: [raw("gpt-m1")], has_more: false })),
+      new Response(
+        JSON.stringify({ data: [raw("gpt-6.1-m1")], has_more: false }),
+      ),
   );
   expect((await fetchCatalog({ env })).source).toBe("live");
   const cached = await fetchCatalog({ env: { ...env, CN_OFFLINE: "1" } });
-  expect(modelsFor("pi", cached.models)).toMatchObject([{ id: "gpt-m1" }]);
+  expect(modelsFor("pi", cached.models)).toMatchObject([{ id: "gpt-6.1-m1" }]);
 });
 
 test("routing toggle is absent from commands, help, and launcher", () => {
@@ -486,7 +491,7 @@ test("routing toggle is absent from commands, help, and launcher", () => {
   );
 });
 
-const pinned = Object.fromEntries(harnesses.map((h) => [h, "a/gpt-m1"]));
+const pinned = Object.fromEntries(harnesses.map((h) => [h, "a/gpt-6.1-m1"]));
 const launchCases = harnesses.flatMap((harness) => [
   [harness, true],
   [harness, false],
@@ -518,7 +523,7 @@ test.each(launchCases)(
       autoProvider: legacyPreference,
     });
     fs.writeFileSync(
-      path.join(dir, harness),
+      path.join(dir, harness === "copilot-cli" ? "copilot" : harness),
       `#!/usr/bin/env node
 const fs = require('node:fs'), p = require('node:path');
 const args = process.argv.slice(2);
@@ -528,6 +533,7 @@ let catalog;
 if (${JSON.stringify(harness)} === 'pi') catalog = JSON.parse(fs.readFileSync(p.join(process.env.PI_CODING_AGENT_DIR, 'models.json'))).providers.concentrate.models.map(m=>m.id);
 if (${JSON.stringify(harness)} === 'opencode') catalog = Object.keys(JSON.parse(process.env.OPENCODE_CONFIG_CONTENT).provider.concentrate.models);
 if (${JSON.stringify(harness)} === 'claude') { const settings=JSON.parse(args[1]); catalog=settings.modelPicker.options.map(m=>m.model); if (!settings.modelPicker.replaceBuiltInOptions) process.exit(4); }
+if (${JSON.stringify(harness)} === 'copilot-cli') catalog = JSON.parse(fs.readFileSync(process.env.COPILOT_PROVIDERS_CONFIG)).models.map(m=>m.id);
 if (${JSON.stringify(harness)} === 'codex') { const flag=args.find(a=>a.startsWith('model_catalog_json=')); catalog=JSON.parse(fs.readFileSync(JSON.parse(flag.slice('model_catalog_json='.length)))).models.map(m=>m.slug); }
 console.log(JSON.stringify({ args, catalog }));`,
       { mode: 0o755 },
@@ -535,8 +541,17 @@ console.log(JSON.stringify({ args, catalog }));`,
     const result = runCn([harness], { env });
     expect(result.status, result.stderr).toBe(0);
     const actual = JSON.parse(result.stdout);
-    expect([...actual.catalog].sort()).toStrictEqual(["gpt-m1", "gpt-m2"]);
-    expect(actual.args.includes("gpt-m1")).toBe(harness !== "opencode");
+    expect([...actual.catalog].sort()).toStrictEqual([
+      "gpt-6.1-m1",
+      "gpt-6.1-m2",
+    ]);
+    expect(
+      actual.args.includes(
+        harness === "copilot-cli"
+          ? "concentrate-openai/gpt-6.1-m1"
+          : "gpt-6.1-m1",
+      ),
+    ).toBe(harness !== "opencode");
   },
 );
 

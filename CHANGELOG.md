@@ -1,5 +1,45 @@
 # Changelog
 
+## 0.1.7 (2026-12-02)
+
+- **`cn claude` needs Claude Code 2.1.302 or newer.** Older versions stop with
+  an update hint; run `claude update`.
+- `cn claude` no longer sets `ANTHROPIC_MODEL`, so `/model` stops warning that
+  new sessions ignore the switch.
+- `cn codex` offers GPT-5.6 and newer models for now. They load MCP and app
+  tools on demand, so requests stay small and replies start sooner.
+- `cn claude` copies the MCP server sign-ins you made in plain `claude`, so
+  servers like Linear or Notion no longer ask you to sign in again. Your
+  claude.ai login is never copied.
+- `cn claude` shares skills, plugins, commands, agents, `CLAUDE.md` and other
+  customizations with your Claude folder, so what you add under `cn claude` is
+  in plain `claude` too. Settings sync both ways as well, so a plugin enabled
+  under `cn claude` is enabled in plain `claude`; the model choice and
+  `cn claude`'s connection settings stay separate. `cn claude-sync off` (or Claude sync in `cn settings`)
+  gives `cn claude` its own copy instead: new things from your Claude folder are
+  added at each launch, and what you add under `cn claude` stays there.
+- GitHub Copilot CLI support. `cn copilot` starts Copilot CLI on Concentrate,
+  and `cn configure copilot-cli` makes plain `copilot` list Concentrate models.
+  Claude models use the Anthropic API there, so they're cached.
+- The GitHub Copilot desktop app is now `cn configure copilot-app` and
+  `cn reset copilot-app`, so it can't be mixed up with the CLI. Plain
+  `cn configure copilot` asks which one you mean. Existing app setups keep
+  working.
+- `cn configure zed` connects Zed's agent panel to Concentrate with every
+  model that supports tool calls, with prompt caching on (including Claude).
+  On macOS the key is saved in the keychain for Zed. `cn reset zed` removes
+  it.
+- `cn copilot` remembers a model you switch to inside Copilot for next time,
+  and resuming a session (`--continue`, `--resume`) keeps that session's model.
+- `cn claude` keeps WebSearch and MCP tools working with non-Claude models,
+  including after a `/model` switch, and runs auto mode checks on the model
+  you're using. It also handles `--advisor`, `--bg` and sign-in-only flags,
+  and keeps the prompt cache reusable across requests.
+- `cn codex resume` can continue a conversation started in plain `codex` (for
+  example after reaching your ChatGPT usage limit). cn moves it to Concentrate
+  first, removing encrypted reasoning that only your ChatGPT login can read,
+  and keeps a backup. `cn reset codex` moves it back.
+
 ## 0.1.6 (2026-11-22)
 
 - `cn login` signs you in with your browser (or a device code over SSH), lets

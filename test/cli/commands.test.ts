@@ -117,7 +117,7 @@ test("setup --models also asks for each tool's default", () => {
   const { config, env } = setup({ CONCENTRATE_API_KEY: "" });
   const result = runCn(["setup", "--no-verify", "--models"], {
     env,
-    input: "sk-piped\n\n\n\n\n",
+    input: "sk-piped\n\n\n\n\n\n",
   });
   expect(result.status, result.stderr).toBe(0);
   expect(result.stdout).toMatch(/Claude Code default model/);
@@ -219,7 +219,9 @@ test("cn model refuses a model the tool can't use, and saves nothing", () => {
   ]);
   const codex = runCn(["model", "codex", "deepseek-v4-1-flash"], { env });
   expect(codex.status).toBe(2);
-  expect(codex.stderr).toMatch(/Codex supports OpenAI models only/);
+  expect(codex.stderr).toMatch(
+    /Codex supports GPT-5.6 and newer models through Concentrate for now\. Run cn models codex/,
+  );
   const unknown = runCn(["model", "pi", "not-a-real-model"], { env });
   expect(unknown.status).toBe(2);
   expect(unknown.stderr).toMatch(
@@ -258,4 +260,17 @@ test.each([
 
 test("cn baa rejects anything but on or off", () => {
   expect(runCn(["baa", "maybe"], setup()).status).toBe(2);
+});
+
+test("cn claude-sync is on by default and saves on or off", () => {
+  const { config, env } = setup();
+  const saved = () =>
+    JSON.parse(fs.readFileSync(path.join(config, "config.json"), "utf8"));
+  expect(runCn(["claude-sync"], { env }).stdout).toMatch(/Claude sync\s+on/);
+  expect(runCn(["claude-sync", "off"], { env }).status).toBe(0);
+  expect(saved()).toMatchObject({ claudeSync: false });
+  expect(runCn(["config"], { env }).stdout).toMatch(/Claude sync\s+off/);
+  expect(runCn(["claude-sync", "on"], { env }).status).toBe(0);
+  expect(saved()).toMatchObject({ claudeSync: true });
+  expect(runCn(["claude-sync", "maybe"], { env }).status).toBe(2);
 });

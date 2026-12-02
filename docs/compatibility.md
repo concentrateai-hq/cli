@@ -8,7 +8,7 @@ Each tool's own model picker lists Concentrate models while it runs under `cn`. 
 
 Claude Code's picker includes every model marked Claude Code compatible in the catalog, with the selected model first. There is no shortlist limit.
 
-For custom model IDs such as GLM, `cn claude` supplies the catalog's context limit through `CLAUDE_CODE_MAX_CONTEXT_TOKENS`. A temporary `cn-context` mod updates that value when you switch models, and checks it again before prompts and commands such as `/context` and `/compact`. Native Claude IDs and `[1m]` IDs keep Claude's own handling; unknown or missing catalog data clears the previous automatic limit. An explicit environment value takes priority and remains fixed for that session. This needs Claude Code 2.1.287+ with mods enabled (no `--bare`, `--safe-mode`, or `disableAllHooks`). The mod is loaded only for that launch and is removed when it exits; it does not change your saved Claude settings. Context sizing itself leaves the auto-compaction preference unchanged. See [Claude's custom-model context documentation](https://code.claude.com/docs/en/model-config#correct-the-window-for-a-gateway-or-custom-model-id).
+For custom model IDs such as GLM, `cn claude` supplies the catalog's context limit through `CLAUDE_CODE_MAX_CONTEXT_TOKENS`. A temporary `cn-context` mod updates that value when you switch models, and checks it again before prompts and commands such as `/context` and `/compact`. Native Claude IDs and `[1m]` IDs keep Claude's own handling; unknown or missing catalog data clears the previous automatic limit. An explicit environment value takes priority and remains fixed for that session. This needs Claude Code 2.1.302+ with mods enabled (no `--bare`, `--safe-mode`, or `disableAllHooks`). The mod is loaded only for that launch and is removed when it exits (a `--bg` session's copy stays until no background session uses it); it does not change your saved Claude settings. Context sizing itself leaves the auto-compaction preference unchanged. See [Claude's custom-model context documentation](https://code.claude.com/docs/en/model-config#correct-the-window-for-a-gateway-or-custom-model-id).
 
 The same mod also synchronizes output and reasoning compatibility for custom models:
 
@@ -44,6 +44,8 @@ Pi receives per-model `contextWindow`, `maxTokens`, input modalities, and reason
 
 ## Codex model capabilities
 
+cn lists GPT-5.6 and newer models for Codex for now. Codex runs them in code mode, so MCP and app tools load on demand.
+
 cn reads the installed Codex client's bundled catalog with `codex debug models --bundled`, uses its standard `gpt-5.5` entry (or another standard entry) as a template, and passes the resulting file through `model_catalog_json`. This preserves the installed client's instructions, tool configuration, and catalog fields instead of inventing a schema. If no suitable template is available, catalog preparation fails and the launcher warns before using the normal picker.
 
 The generated catalog replaces the model ID, context window, image support, and advertised reasoning levels. Context expansion is capped at the advertised window; OpenAI-specific response transport, hosted search, and speed tiers are disabled for Concentrate. The default effort prefers `medium`, then `low`, then the first supported level. Explicitly non-reasoning models have no reasoning choices. Missing context uses the bundled template's fallback; missing effort metadata offers no invented levels.
@@ -54,7 +56,7 @@ cn validates this catalog with the installed Codex client before using it. If va
 
 `cn configure <tool>` records the previous values, writes native configuration, and leaves the original executable and shell profile in place. `cn reset <tool>` restores the original file bytes when untouched; when a file was edited, it restores fields still matching cn’s values and reports the edits it preserved. Changed helper/catalog files are retained rather than deleted. Restore records containing originals are private.
 
-- **Claude Code:** writes routing, a saved-key helper, the default model, and the model picker to `settings.json`. Configure also installs the existing capability mod through a private local marketplace. The installed Claude CLI prepares its plugin registration in an isolated directory; cn saves only that plugin’s native registration and files, with restore records. The mod follows context, output, and reasoning compatibility during direct launches as it does during `cn claude`. Explicit environment preferences are read at session startup. Session launches disable the saved copy and load a fresh mod from the current catalog. This needs Claude 2.1.287+ and mods enabled. It does not configure Claude Desktop gateway profiles. Seeding Claude’s cache fields alone did not apply the expected custom-model windows in the tested headless session, so cn uses a mod instead.
+- **Claude Code:** writes routing, a saved-key helper, the default model, and the model picker to `settings.json`. Configure also installs the existing capability mod through a private local marketplace. The installed Claude CLI prepares its plugin registration in an isolated directory; cn saves only that plugin’s native registration and files, with restore records. The mod follows context, output, and reasoning compatibility during direct launches as it does during `cn claude`. Explicit environment preferences are read at session startup. Session launches disable the saved copy and load a fresh mod from the current catalog. This needs Claude 2.1.302+ and mods enabled. It does not configure Claude Desktop gateway profiles. Seeding Claude’s cache fields alone did not apply the expected custom-model windows in the tested headless session, so cn uses a mod instead.
 - **Codex:** writes a `concentrate` provider (the same name `cn codex` launches use, so threads resume in either mode) with command-backed authentication and a persistent validated model catalog into `config.toml`. The CLI and desktop app share that file, but existing threads, selected profiles, and managed configuration can override defaults; cn does not migrate threads or restart the desktop app.
 - **OpenCode:** writes the installed generation’s provider shape and model metadata to the global JSON/JSONC configuration, and references a private credential file using OpenCode’s `{file:...}` substitution. `cn key` refreshes the native key when it still matches cn’s previous value; `cn logout` resets that integration. Restart any background OpenCode server after Configure or Reset.
 - **Pi:** writes the default provider/model to `settings.json` and the model catalog to `models.json`, with a command-backed key resolver. The existing providers and `auth.json` are preserved. This uses Pi’s native custom-provider configuration.
@@ -111,9 +113,45 @@ editor testing remains outstanding.
 Validation covers fixture databases and a Cursor-format gateway request. A full
 Cursor desktop session has not been tested on this machine.
 
+## GitHub Copilot CLI
+
+`cn copilot` runs GitHub Copilot CLI with `COPILOT_PROVIDERS_CONFIG` pointing at a
+private temporary `providers.json`, removed when Copilot exits. It holds your own
+providers and models from `$COPILOT_HOME/providers.json` (default
+`~/.copilot/providers.json`) plus three Concentrate providers, each with an
+`X-App: copilot-cli` header:
+
+- `concentrate-claude`: type `anthropic`, base URL `https://api.concentrate.ai`,
+  for Claude models, which are cached on the Messages API.
+- `concentrate-openai`: type `openai`, `wireApi: "responses"`, for OpenAI models.
+- `concentrate`: type `openai`, `wireApi: "completions"`, for every other model.
+
+Copilot CLI chooses the wire format per provider, not per model, so the split
+is by provider. Each catalog model that supports tool calls is listed with its
+display name, context window, output limit, a prompt limit of context minus
+output, and whether it supports tool calls, images and reasoning effort. cn starts Copilot with
+`--model <provider>/<model>` unless you pass `--model` yourself. In this file the
+key is read with `apiKeyCommand: "printenv CONCENTRATE_API_KEY"` from the
+session's environment, so it is not written to disk. Organization MCP servers
+are added with `--additional-mcp-config` for the session. Copilot's own login,
+sessions and settings stay in `$COPILOT_HOME`; no GitHub sign-in is needed for
+Concentrate models.
+
+`cn configure copilot-cli` writes the same providers into
+`$COPILOT_HOME/providers.json` with the key as `apiKey`, as Copilot itself does
+for keys added in `/model`, and keeps the file private. Providers and models of
+your own, and any other fields, are kept. A provider of yours that already uses
+one of the three names stops setup. Configure again replaces cn's entries with
+the current catalog; `cn key` rewrites their key; Reset, Logout and global Reset
+remove only them, and delete the file if cn created it and nothing else is left.
+In-session model changes are not saved as cn defaults.
+
+Validation covers fixture files and Copilot CLI 1.0.115 against Concentrate,
+with tool calls on Claude, GPT and DeepSeek models.
+
 ## GitHub Copilot app
 
-`cn configure copilot` configures the GitHub Copilot desktop app on macOS. It
+`cn configure copilot-app` configures the GitHub Copilot desktop app on macOS. It
 requires an initialized app profile (`~/.copilot/data.db`, or `$COPILOT_HOME`),
 a saved Concentrate API key, `sqlite3`, and `pgrep`. Quit the app first; cn checks
 for its `github` process instead of terminating it.
@@ -133,8 +171,44 @@ yet.
 The provider id is kept in cn's restore record. Configure again replaces that
 provider's models with the current catalog, recreating the provider if it was
 deleted in the app. Reset, Logout, and global Reset delete only that provider and
-its models; a provider added in the app's own settings is never changed. `cn key`
+its models; a provider added in the app's own settings is never changed.
+Setups made with `cn configure copilot` before the app was renamed
+`copilot-app` are recognized as the app. `cn key`
 rewrites its header while the app is closed. Windows and Linux are not supported.
 
 Validation covers fixture databases built from the app's schema. A full app
 session through Concentrate has not been tested yet.
+
+## Zed
+
+`cn configure zed` edits Zed's settings file (`~/.config/zed/settings.json` on
+macOS; `$XDG_CONFIG_HOME/zed/settings.json`, or `~/.config/zed`, on Linux) in
+place, keeping comments and formatting. It adds
+`language_models.openai_compatible.Concentrate` with `api_url`
+`https://api.concentrate.ai/v1` and one `available_models` entry per catalog
+model that supports tool calls: the catalog id as `name`, the display name,
+the context size as `max_tokens` (128,000 when unknown), the output limit as
+`max_output_tokens`, and capabilities `tools`, `parallel_tool_calls`, and
+`prompt_cache_key` on, with `images` matching the model. `prompt_cache_key`
+lets Claude reuse its prompt cache between turns. OpenAI models that Codex
+runs set `chat_completions` to false so Zed uses the Responses endpoint; all
+other models, Claude included, use Chat Completions. Reasoning models get a
+`reasoning_effort` (medium when offered, otherwise their lowest level above
+none), which turns on thinking in the agent panel. Reasoning models other than
+Claude and Responses models set `interleaved_reasoning`, so Zed sends their
+earlier thinking back during tool calls.
+When `agent.default_model` is unset, cn sets it to Claude Sonnet under the
+Concentrate provider.
+
+On macOS the key is stored as an internet password with the `api_url` as its
+server and `Bearer` as its account, which is where Zed reads it. cn passes the
+key to `security` on standard input, never on its command line, and lets
+installed Zed apps read it without a prompt. On Linux cn does not write a key:
+Zed reads `CONCENTRATE_API_KEY` from its environment, or you can enter the key
+in Zed's agent settings.
+
+Configure again (or `cn refresh`) replaces the model list. A default model you
+picked in Zed afterward is yours: Configure and Reset leave it alone. Reset,
+Logout, and global Reset remove the provider, the default model if cn set it,
+and the keychain entry if cn created it. `cn key` replaces the keychain copy.
+Zed does not need to be closed for any of these. Windows is not supported.

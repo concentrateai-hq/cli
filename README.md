@@ -1,7 +1,8 @@
 # Concentrate CLI
 
 > **Beta.** `cn` is under active development. Expect rough edges, and please
-> report anything that doesn't work. Codex currently supports OpenAI models only.
+> report anything that doesn't work. Codex currently supports GPT-5.6 and newer
+> models.
 
 Use one Concentrate API key with your favorite coding tools. `cn` launches them
 through Concentrate so your model access and usage stay in one place, and you
@@ -12,14 +13,16 @@ and the coding tools you want to use installed on your `PATH`.
 
 ## Supported tools
 
-| Tool                   | Support                                               |
-| ---------------------- | ----------------------------------------------------- |
-| Claude Code            | Works                                                 |
-| OpenCode               | Works                                                 |
-| Pi                     | Works                                                 |
-| Codex                  | OpenAI models only for now. More models coming soon.  |
-| Cursor (desktop)       | Work in progress. Set up with `cn configure cursor`.  |
-| GitHub Copilot (app)   | Works (macOS). Set up with `cn configure copilot`.    |
+| Tool                         | Support                                                   |
+| ---------------------------- | --------------------------------------------------------- |
+| Claude Code                  | Works                                                     |
+| OpenCode                     | Works                                                     |
+| Pi                           | Works                                                     |
+| GitHub Copilot CLI           | Works. Run `cn copilot`.                                  |
+| Codex                        | GPT-5.6 and newer models for now. More coming soon.       |
+| Cursor (desktop)             | Work in progress. Set up with `cn configure cursor`.      |
+| GitHub Copilot app (desktop) | Works (macOS). Set up with `cn configure copilot-app`.    |
+| Zed                          | Works. Set up with `cn configure zed`.                    |
 
 ## Install
 
@@ -79,8 +82,13 @@ while you run through `cn`.
 - Context window, output limits, and reasoning effort follow the model you pick,
   including when you switch models during a session. This needs Claude Code
   2.1.287 or newer.
-- Your regular Claude Code settings are not changed by `cn claude`, even if you
-  switch models inside the session.
+- Your default model and connection settings are not changed by `cn claude`,
+  even if you switch models inside the session.
+- Skills, plugins, settings, `CLAUDE.md` and other customizations are shared
+  with your Claude folder, so what you add under `cn claude` is there in plain
+  `claude` too. `cn claude-sync off` gives `cn claude` its own copy instead: new things
+  from your Claude setup are added, and what you add under `cn claude` stays
+  there.
 - Claude.ai connectors belong to a subscription login, so they are turned off
   while you run through `cn`.
 - Claude Code's cost estimates (`/cost`, the status line) use its own price list,
@@ -89,7 +97,7 @@ while you run through `cn`.
 
 ## Codex
 
-- Works with OpenAI models for now. More models are coming soon.
+- Works with GPT-5.6 and newer models for now. More models are coming soon.
 - The default model is the newest GPT Terra model. Pick another with `cn model codex`.
 - Conversations you start with `cn codex` can be reopened with plain `codex resume`.
   `cn` offers to set that up the first time you run it. It doesn't change your
@@ -118,19 +126,52 @@ Work in progress: expect changes.
   completions keep using Cursor's own models.
 - This sets up the editor, not the Cursor command-line tool.
 
+## GitHub Copilot CLI
+
+GitHub Copilot CLI is the `copilot` command in your terminal. The GitHub Copilot
+desktop app is set up separately (see below).
+
+- `cn copilot` starts Copilot CLI on Concentrate. Pick another model with
+  `cn copilot --model <id>` or `/model` inside Copilot. No GitHub sign-in or
+  Copilot plan is needed for Concentrate models.
+- Concentrate shows up as three providers in `/model`: `concentrate-claude`
+  (Claude models), `concentrate-openai` (OpenAI models) and `concentrate`
+  (everything else), so each model uses the API it's fastest and cached on.
+- `cn copilot` adds Concentrate for that session only and keeps your key out of
+  Copilot's files. Models you added to Copilot yourself are still listed.
+- `cn configure copilot-cli` adds the same providers to
+  `~/.copilot/providers.json` so plain `copilot` lists them too. Copilot keeps
+  that key in the file; `cn key` updates it, and `cn reset copilot-cli` or
+  `cn logout` removes cn's providers. Providers you added yourself are left
+  alone.
+- `cn copilot resume [<id>]` and `cn copilot continue` reopen saved sessions.
+
 ## GitHub Copilot app
 
-macOS only for now.
+The GitHub Copilot desktop app. macOS only for now.
 
-- `cn configure copilot` adds a "Concentrate AI" provider with the Concentrate
+- `cn configure copilot-app` adds a "Concentrate AI" provider with the Concentrate
   models that support tool calls to the GitHub Copilot desktop app. If the app is
   open, cn asks you to quit it. Reopen it afterward and pick a model under
   Concentrate AI.
 - Claude models are cached. Other models use Chat Completions for now, so GPT
   can be a little slower on long tasks.
 - The app keeps your key in its local settings database. `cn key` updates it,
-  and `cn reset copilot` or `cn logout` removes the provider. Providers you added
+  and `cn reset copilot-app` or `cn logout` removes the provider. Providers you added
   yourself are left alone.
+
+## Zed
+
+- `cn configure zed` adds a "Concentrate" provider with the Concentrate models
+  that support tool calls to Zed's agent panel. Zed doesn't need to be closed;
+  pick a model under Concentrate.
+- On macOS, cn saves your key in the keychain, where Zed looks for it. On
+  Linux, set `CONCENTRATE_API_KEY` for Zed or enter the key in Zed's agent
+  settings.
+- Zed asks for prompt caching on every model, so Claude chats are cached too.
+- `cn key` updates the key, and `cn reset zed` or `cn logout` removes the
+  provider. Your other settings, providers, and comments are left alone, and so
+  is a default model you picked yourself.
 
 ## Models
 
@@ -158,9 +199,8 @@ cn claude continue              # Continue the latest one
 A resumed conversation starts on that tool's default model. Add `--model <id>` to
 use another. You can resume a saved conversation after hitting a subscription's
 usage limit; new requests then go through Concentrate at API rates. Choose a model
-that fits the conversation's size. Codex is the exception for now: newer versions
-won't move a subscription conversation to Concentrate (see
-[known issues](ISSUES.md#codex)).
+that fits the conversation's size. For a conversation started in plain `codex`,
+cn first moves it to Concentrate; `cn reset codex` moves it back.
 
 ## Use a tool's normal command
 
@@ -200,6 +240,7 @@ since. Save your key first with `cn key`.
 | `cn key`              | Replace your saved API key                      |
 | `cn logout`           | Sign out and remove your saved API key          |
 | `cn baa [on\|off]`    | Show only models covered by a BAA               |
+| `cn claude-sync [on\|off]` | Share `cn claude` customizations with your Claude folder |
 | `cn doctor [<tool>]`  | Check your setup, or test a tool's live route   |
 | `cn update`           | Update cn and refresh configured tools          |
 | `cn refresh`          | Refresh configured tools with the latest models |

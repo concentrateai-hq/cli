@@ -58,7 +58,7 @@ with tempfile.TemporaryDirectory(prefix='cn-navigation-') as directory:
         fcntl.ioctl(master, termios.TIOCSWINSZ, struct.pack('HHHH', 40, 100, 0, 0))
         child.send_signal(signal.SIGWINCH)
         expect('quit')
-        press('\x1b[H' + '\x1b[B' * 5 + '\r')  # Home Cursor desktop
+        press('\x1b[H' + '\x1b[B' * 6 + '\r')  # Home Cursor desktop
         expect('Cursor desktop settings')
         assert 'Default model' not in pending, 'Cursor must choose models in the editor'
         press('\x1b')
@@ -83,16 +83,24 @@ with tempfile.TemporaryDirectory(prefix='cn-navigation-') as directory:
         assert 'sk-navigation-test' not in transcript, 'Key leaked'
         press('\r')
         expect('TOOLS')
-        press('\x1b[F\x1b[A\x1b[A\x1b[A\r')  # API key prompt
+        press('\x1b[F\x1b[A\x1b[A\r')  # Claude sync
+        expect('Share customizations')
+        press('\x1b[B\r')  # Off
+        expect('Return to the previous menu')
+        press('\r')
+        expect('TOOLS')
+        with open(os.path.join(directory, 'config.json')) as file:
+            assert '"claudeSync": false' in file.read(), 'Claude sync was not saved'
+        press('\x1b[F' + '\x1b[A' * 4 + '\r')  # API key prompt
         expect('Enter saves CONCENTRATE_API_KEY')
         press('\x1b')  # Esc backs out to Settings instead of ignoring it or quitting cn
         expect('TOOLS')
         assert child.poll() is None, 'Cancelling the key prompt closed cn'
         press('\x1b')
         expect('quit')
-        press('\x1b[H' + '\x1b[B' * 7 + '\r')  # Home Configure
+        press('\x1b[H' + '\x1b[B' * 9 + '\r')  # Home Configure
         expect('Configure a tool')
-        press('\x1b[F\x1b[A\x1b[A')  # Cursor desktop
+        press('\x1b[F\x1b[A\x1b[A\x1b[A')  # Cursor desktop
         expect("Cursor's servers")
         press('\r')  # Needs a saved key; remain inside cn
         expect('Return to the previous menu')
@@ -105,7 +113,7 @@ with tempfile.TemporaryDirectory(prefix='cn-navigation-') as directory:
         expect('Configure a tool')
         press('\x1b')
         expect('quit')
-        press('\x1b[H' + '\x1b[B' * 8 + '\r')  # Home Reset
+        press('\x1b[H' + '\x1b[B' * 10 + '\r')  # Home Reset
         expect('Reset a tool')
         press('\r')  # No managed integration to reset
         expect('Return to the previous menu')

@@ -70,7 +70,7 @@ test("a config.json that other users can read does not stop cn", () => {
   writeKey("sk-test", env);
   fs.writeFileSync(
     path.join(env.CN_CONFIG_HOME, "config.json"),
-    JSON.stringify({ models: { codex: "gpt-5.4" } }),
+    JSON.stringify({ models: { codex: "gpt-5.6-sol" } }),
     { mode: 0o644 },
   );
   const shown = runCn(["config"], { env });
@@ -79,7 +79,7 @@ test("a config.json that other users can read does not stop cn", () => {
     env: { ...env, CN_OFFLINE: "1" },
   });
   expect(result.status, result.stderr).toBe(0);
-  expect(record().args[record().args.indexOf("-m") + 1]).toBe("gpt-5.4");
+  expect(record().args[record().args.indexOf("-m") + 1]).toBe("gpt-5.6-sol");
 });
 
 test("a damaged restore receipt does not block logout", () => {

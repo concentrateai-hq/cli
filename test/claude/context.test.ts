@@ -2,13 +2,16 @@ import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { test, expect, onTestFinished } from "vitest";
-import { prepareClaudeContext } from "../../dist/lib/claude/claude-context.js";
+import {
+  prepareClaudeContext,
+  pruneBackgroundContexts,
+} from "../../dist/lib/claude/claude-context.js";
 import claude from "../../dist/lib/harnesses/claude.js";
 import {
   outputLimit,
   supportedEffort,
 } from "../../dist/lib/claude/claude-context/register.mjs";
-import { tempDir } from "../helpers.js";
+import { fakeTool, tempDir } from "../helpers.js";
 
 const available = [
   { id: "custom-small", context: 128000 },
@@ -259,4 +262,49 @@ test("a permanent mod reads explicit preferences when the session starts", async
   await r.hooks.get("classic.PostModelSwitch")(r.$, {}, async () => ({}));
   expect(r.value()).toBe("90000");
   expect(await r.$.env.get("CLAUDE_CODE_MAX_OUTPUT_TOKENS")).toBe("2000");
+});
+
+test.each([
+  ["2.1.301 (Claude Code)", true],
+  ["2.1.302 (Claude Code)", false],
+  ["2.2.0 (Claude Code)", false],
+])("Claude Code %s is refused when older than 2.1.302", (version, refused) => {
+  const bin = tempDir("cn-bin-");
+  fakeTool(bin, "claude", { version });
+  const prepare = () =>
+    prepareClaudeContext({ executable: path.join(bin, "claude"), available });
+  if (refused)
+    expect(prepare).toThrow(
+      /needs Claude Code 2\.1\.302 or newer; this is 2\.1\.301\. Run claude update/,
+    );
+  else prepare().cleanup();
+});
+
+test("a background session's mod outlives cn until no session names it", () => {
+  const env = { CN_CONFIG_HOME: tempDir("cn-cfg-") };
+  const profile = tempDir("cn-profile-");
+  const kept = prepareClaudeContext({ available, env, background: true });
+  const gone = prepareClaudeContext({ available, env, background: true });
+  expect(
+    kept.directory.startsWith(path.join(env.CN_CONFIG_HOME, "claude-context")),
+  ).toBe(true);
+  kept.cleanup();
+  gone.cleanup();
+  expect(fs.existsSync(path.join(kept.directory, "hooks/register.mjs"))).toBe(
+    true,
+  );
+  // Claude records each background session's restart flags in its profile.
+  fs.mkdirSync(path.join(profile, "jobs", "abc12345"), { recursive: true });
+  fs.writeFileSync(
+    path.join(profile, "jobs", "abc12345", "state.json"),
+    JSON.stringify({ respawnFlags: ["--plugin-dir", kept.directory] }),
+  );
+  pruneBackgroundContexts(env, profile);
+  expect(fs.existsSync(gone.directory), "fresh copies wait").toBe(true);
+  pruneBackgroundContexts(env, profile, Date.now() + 2 * 60 * 60 * 1000);
+  expect(fs.existsSync(kept.directory)).toBe(true);
+  expect(fs.existsSync(gone.directory)).toBe(false);
+  fs.rmSync(path.join(profile, "jobs"), { recursive: true });
+  pruneBackgroundContexts(env, profile, Date.now() + 2 * 60 * 60 * 1000);
+  expect(fs.existsSync(kept.directory)).toBe(false);
 });

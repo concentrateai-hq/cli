@@ -4,6 +4,51 @@ import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
 import { CnError } from "../errors.js";
+import { configDir } from "../config/settings.js";
+
+// Background sessions outlive cn, and Claude restarts them with the same
+// --plugin-dir, so their copy lives with cn's own state instead of tmp.
+export const backgroundContextsDir = (env: Environment) =>
+  path.join(configDir(env), "claude-context");
+
+// A kept copy goes once no background session in the profile names it. Fresh
+// ones stay, since a session just started may not have recorded itself yet.
+export function pruneBackgroundContexts(
+  env: Environment,
+  profile: string,
+  now = Date.now(),
+) {
+  const root = backgroundContextsDir(env);
+  let names: string[];
+  try {
+    names = fs.readdirSync(root);
+  } catch {
+    return; // none kept
+  }
+  const jobs = path.join(profile, "jobs");
+  let records = "";
+  try {
+    for (const job of fs.readdirSync(jobs)) {
+      try {
+        records += fs.readFileSync(path.join(jobs, job, "state.json"), "utf8");
+      } catch {
+        // not a session record
+      }
+    }
+  } catch {
+    // no background sessions
+  }
+  for (const name of names) {
+    const directory = path.join(root, name);
+    try {
+      if (now - fs.statSync(directory).mtimeMs < 60 * 60 * 1000) continue;
+      if (records.includes(JSON.stringify(directory).slice(1, -1))) continue;
+      fs.rmSync(directory, { recursive: true, force: true });
+    } catch {
+      // gone already, or kept for the next launch to retry
+    }
+  }
+}
 
 export function prepareClaudeContext({
   executable,
@@ -11,12 +56,14 @@ export function prepareClaudeContext({
   forwarded = [],
   env = {},
   persistent = false,
+  background = false,
 }: {
   executable: string;
   available: Model[];
   forwarded?: string[];
   env?: Environment;
   persistent?: boolean;
+  background?: boolean;
 }) {
   if (forwarded.some((arg) => ["--bare", "--safe-mode"].includes(arg))) {
     throw new CnError(
@@ -34,16 +81,20 @@ export function prepareClaudeContext({
     (Number(version[1]) < 2 ||
       (Number(version[1]) === 2 &&
         (Number(version[2]) < 1 ||
-          (Number(version[2]) === 1 && Number(version[3]) < 287))))
+          (Number(version[2]) === 1 && Number(version[3]) < 302))))
   ) {
     throw new CnError(
-      "Context synchronization needs Claude Code 2.1.287 or newer. Run claude update, then launch through cn again.",
+      `Concentrate needs Claude Code 2.1.302 or newer; this is ${version.slice(1).join(".")}. Run claude update (or reinstall from https://claude.com/claude-code), then try again.`,
     );
   }
-  const directory = fs.mkdtempSync(
-    path.join(os.tmpdir(), "cn-claude-context-"),
-  );
-  const cleanup = () => fs.rmSync(directory, { recursive: true, force: true });
+  let parent = os.tmpdir();
+  if (background) {
+    parent = backgroundContextsDir(env);
+    fs.mkdirSync(parent, { recursive: true, mode: 0o700 });
+  }
+  const directory = fs.mkdtempSync(path.join(parent, "cn-claude-context-"));
+  const remove = () => fs.rmSync(directory, { recursive: true, force: true });
+  const cleanup = background ? () => {} : remove;
   try {
     fs.mkdirSync(path.join(directory, ".claude-plugin"));
     fs.mkdirSync(path.join(directory, "hooks"));
@@ -104,12 +155,12 @@ export function prepareClaudeContext({
     );
     fs.writeFileSync(
       path.join(directory, "README.md"),
-      `# Concentrate context synchronization\n\nThis ${persistent ? "installed" : "session-only"} plugin updates Claude Code's context window, output cap, and reasoning compatibility using metadata supplied by cn. It follows the selected model after switches and before prompts and commands. Native Claude models retain their built-in handling. The plugin contains no API keys. ${persistent ? "Use cn reset claude to restore the prior configuration." : "It is removed when this launch exits."}\n`,
+      `# Concentrate context synchronization\n\nThis ${persistent ? "installed" : "session-only"} plugin updates Claude Code's context window, output cap, and reasoning compatibility using metadata supplied by cn. It follows the selected model after switches and before prompts and commands. Native Claude models retain their built-in handling. The plugin contains no API keys. ${persistent ? "Use cn reset claude to restore the prior configuration." : background ? "It is removed by a later cn claude launch once no background session uses it." : "It is removed when this launch exits."}\n`,
       { mode: 0o600 },
     );
     return { directory, cleanup };
   } catch (error) {
-    cleanup();
+    remove();
     throw error;
   }
 }

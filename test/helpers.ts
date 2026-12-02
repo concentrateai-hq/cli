@@ -63,7 +63,7 @@ if (${JSON.stringify(name)} === "codex" && process.argv.includes("--bundled")) {
 }
 fs.writeFileSync(${JSON.stringify(record)}, JSON.stringify({
   args: process.argv.slice(2),
-  env: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(ANTHROPIC_|CONCENTRATE_|PI_CODING|CN_CLAUDE|CLAUDE_CODE_AUTO_MODE_MODEL$|CLAUDE_CODE_MAX_CONTEXT_TOKENS$)/.test(k))),
+  env: Object.fromEntries(Object.entries(process.env).filter(([k]) => /^(ANTHROPIC_|CONCENTRATE_|PI_CODING|CN_CLAUDE|CLAUDE_CODE_AUTO_MODE_MODEL$|CLAUDE_CODE_MAX_CONTEXT_TOKENS$|ENABLE_TOOL_SEARCH$|CLAUDE_CODE_DISABLE_ADVISOR_TOOL$|CLAUDE_CODE_ATTRIBUTION_HEADER$|CLAUDE_CODE_ENABLE_GATEWAY_MODEL_DISCOVERY$|CLAUDE_CODE_DISABLE_LEGACY_MODEL_REMAP$)/.test(k))),
 }));
 process.exit(${exitCode});
 `;
@@ -72,10 +72,11 @@ process.exit(${exitCode});
   return () => JSON.parse(fs.readFileSync(record, "utf8"));
 }
 
-export function runCn(args, { env = {}, input } = {}) {
+export function runCn(args, { env = {}, input, cwd } = {}) {
   const result = spawnSync(process.execPath, [BIN, ...args], {
     encoding: "utf8",
     input,
+    cwd,
     env: {
       PATH: path.dirname(process.execPath),
       HOME: tempDir("cn-home-"),
