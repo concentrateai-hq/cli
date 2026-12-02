@@ -1,7 +1,11 @@
 # Changelog
 
-## Unreleased
+## 0.1.7 (2026-12-02)
 
+- **`cn claude` needs Claude Code 2.1.302 or newer.** Older versions stop with
+  an update hint; run `claude update`.
+- `cn claude` no longer sets `ANTHROPIC_MODEL`, so `/model` stops warning that
+  new sessions ignore the switch.
 - `cn codex` offers GPT-5.6 and newer models for now. They load MCP and app
   tools on demand, so requests stay small and replies start sooner.
 - `cn claude` copies the MCP server sign-ins you made in plain `claude`, so
