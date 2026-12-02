@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { CnError } from "../errors.js";
 import { which } from "../executables.js";
 import { isApiKey, isOpenAiModel } from "../safe.js";
@@ -161,20 +162,26 @@ function zedApps(env: Environment) {
   ].filter((app) => fs.existsSync(app));
 }
 
+const keyHash = (key: string) => createHash("sha256").update(key).digest("hex");
+
+// Changing an existing item's trusted apps makes macOS ask for the login
+// password, so cn replaces only its own item, and only when the key changed.
 function saveKeychainKey(server: string, key: string, env: Environment) {
   if (!isApiKey(key)) throw new CnError("The saved API key is not valid.");
+  const saved = readJson(keychainFile(env));
+  const exists = keychainHas(server, env);
+  if (exists && (saved.created !== true || saved.keyHash === keyHash(key)))
+    return;
   const trusted = zedApps(env)
     .map((app) => ` -T ${quoted(app)}`)
     .join("");
-  if (
-    !keychainCommand(
-      `add-internet-password -U -s ${quoted(server)} -a Bearer -w ${quoted(key)}${trusted}`,
-      env,
-    )
-  )
+  const add = `add-internet-password -s ${quoted(server)} -a Bearer -w ${quoted(key)}${trusted}`;
+  const remove = `delete-internet-password -s ${quoted(server)} -a Bearer`;
+  if (!keychainCommand(exists ? `${remove}\n${add}` : add, env))
     throw new CnError(
       "Could not save the key in the macOS keychain for Zed. Unlock the login keychain and retry.",
     );
+  writeJson(keychainFile(env), { ...saved, keyHash: keyHash(key) });
 }
 
 // --- Configure / Reset ----------------------------------------------------
@@ -223,12 +230,12 @@ export function configureZed(
     if (platform === "darwin") {
       // Record whether the entry was ours before writing it, so Reset never
       // removes a key the user saved in Zed themselves.
-      const saved = readJson(keychainFile(env));
-      const created =
-        saved.server === server
-          ? saved.created === true
-          : !keychainHas(server, env);
-      writeJson(keychainFile(env), { version: 1, server, created });
+      if (readJson(keychainFile(env)).server !== server)
+        writeJson(keychainFile(env), {
+          version: 1,
+          server,
+          created: !keychainHas(server, env),
+        });
     }
     applyNativeSetup(receiptFile(env), [plan]);
     if (platform === "darwin") saveKeychainKey(server, key, env);
