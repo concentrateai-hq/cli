@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- With Claude sync off, plugins and marketplaces installed in your Claude
+  folder now update and install under `cn claude`.
+
 ## 0.1.7 (2026-12-02)
 
 - On macOS, `cn update`, `cn refresh` and `cn key` no longer make the
