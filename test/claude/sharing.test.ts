@@ -445,6 +445,125 @@ test("with Claude sync off, a plugin installed later in the user's folder is add
   });
 });
 
+// Registries as plain claude saves them, with full paths into a plugins folder.
+const registries = (plugins: string, marketplace: string) => ({
+  "known_marketplaces.json": {
+    [marketplace]: {
+      source: { source: "github", repo: `a/${marketplace}` },
+      installLocation: path.join(plugins, "marketplaces", marketplace),
+    },
+  },
+  "installed_plugins.json": {
+    version: 2,
+    plugins: {
+      [`tool@${marketplace}`]: [
+        { installPath: path.join(plugins, "cache", marketplace, "tool") },
+      ],
+    },
+  },
+});
+const writeRegistries = (plugins: string, marketplace: string) => {
+  const files = registries(plugins, marketplace);
+  write(
+    path.join(plugins, "known_marketplaces.json"),
+    files["known_marketplaces.json"],
+  );
+  write(
+    path.join(plugins, "installed_plugins.json"),
+    files["installed_plugins.json"],
+  );
+};
+
+test.each([
+  ["a fresh profile", false],
+  ["a profile that had Claude sync on", true],
+])(
+  "with Claude sync off, cn's plugin registries point into its own folder (%s)",
+  (_, wasOn) => {
+    const { source, env, profile } = setup("cn-share-off-paths-");
+    writeRegistries(path.join(source, "plugins"), "official");
+    setSync(env, wasOn);
+    launch(env);
+    const before = snapshot(source);
+    setSync(env, false);
+    launch(env);
+    const plugins = path.join(profile, "plugins");
+    const expected = registries(plugins, "official");
+    expect(
+      readJson(path.join(plugins, "known_marketplaces.json")),
+    ).toStrictEqual(expected["known_marketplaces.json"]);
+    expect(
+      readJson(path.join(plugins, "installed_plugins.json")),
+    ).toStrictEqual(expected["installed_plugins.json"]);
+    expect(snapshot(source)).toStrictEqual(before);
+  },
+);
+
+test("with Claude sync off, a marketplace added later in the user's folder points into cn's", () => {
+  const { source, env, profile } = setup("cn-share-off-paths-later-");
+  const userPlugins = path.join(source, "plugins");
+  writeRegistries(userPlugins, "official");
+  setSync(env, false);
+  launch(env);
+  const plugins = path.join(profile, "plugins");
+  past(path.join(plugins, "known_marketplaces.json"), 60);
+  past(path.join(plugins, "installed_plugins.json"), 60);
+  const later = registries(userPlugins, "later");
+  write(path.join(userPlugins, "known_marketplaces.json"), {
+    ...registries(userPlugins, "official")["known_marketplaces.json"],
+    ...later["known_marketplaces.json"],
+  });
+  write(path.join(userPlugins, "installed_plugins.json"), {
+    version: 2,
+    plugins: {
+      ...registries(userPlugins, "official")["installed_plugins.json"].plugins,
+      ...later["installed_plugins.json"].plugins,
+    },
+  });
+  const before = snapshot(source);
+  launch(env);
+  const official = registries(plugins, "official");
+  const added = registries(plugins, "later");
+  expect(readJson(path.join(plugins, "known_marketplaces.json"))).toStrictEqual(
+    {
+      ...official["known_marketplaces.json"],
+      ...added["known_marketplaces.json"],
+    },
+  );
+  expect(
+    readJson(path.join(plugins, "installed_plugins.json")).plugins,
+  ).toStrictEqual({
+    ...official["installed_plugins.json"].plugins,
+    ...added["installed_plugins.json"].plugins,
+  });
+  expect(snapshot(source)).toStrictEqual(before);
+});
+
+test("turning Claude sync back on points the user's registries at their own folder", () => {
+  const { source, env, profile } = setup("cn-share-off-on-paths-");
+  writeRegistries(path.join(source, "plugins"), "official");
+  setSync(env, false);
+  launch(env);
+  writeRegistries(path.join(profile, "plugins"), "cn");
+  setSync(env, true);
+  launch(env);
+  const plugins = path.join(source, "plugins");
+  const official = registries(plugins, "official");
+  const cn = registries(plugins, "cn");
+  expect(readJson(path.join(plugins, "known_marketplaces.json"))).toStrictEqual(
+    {
+      ...official["known_marketplaces.json"],
+      ...cn["known_marketplaces.json"],
+    },
+  );
+  expect(
+    readJson(path.join(plugins, "installed_plugins.json")).plugins,
+  ).toStrictEqual({
+    ...official["installed_plugins.json"].plugins,
+    ...cn["installed_plugins.json"].plugins,
+  });
+});
+
 test("Claude sync is on by default", () => {
   const { env, profile } = setup("cn-share-default-");
   launch(env);
@@ -652,4 +771,28 @@ test("plugins enabled under an older cn reach the user's settings", () => {
       "frontend-design@official": true,
     },
   });
+});
+
+test("with Claude sync off, a registry the user keeps in dotfiles is not written through", () => {
+  const { root, source, env, profile } = setup("cn-share-off-paths-link-");
+  const userPlugins = path.join(source, "plugins");
+  writeRegistries(userPlugins, "official");
+  const dotfile = path.join(root, "dotfiles", "known_marketplaces.json");
+  write(
+    dotfile,
+    registries(userPlugins, "official")["known_marketplaces.json"],
+  );
+  fs.rmSync(path.join(userPlugins, "known_marketplaces.json"));
+  fs.symlinkSync(dotfile, path.join(userPlugins, "known_marketplaces.json"));
+  const before = read(dotfile);
+  setSync(env, false);
+  launch(env);
+  const copy = path.join(profile, "plugins", "known_marketplaces.json");
+  expect(read(dotfile)).toBe(before);
+  expect(fs.lstatSync(copy).isSymbolicLink()).toBe(false);
+  expect(readJson(copy)).toStrictEqual(
+    registries(path.join(profile, "plugins"), "official")[
+      "known_marketplaces.json"
+    ],
+  );
 });

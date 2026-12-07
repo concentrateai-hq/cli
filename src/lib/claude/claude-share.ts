@@ -307,16 +307,17 @@ export function copyShared(sharing: Sharing, name: string) {
   addNewer(sharing, from, to, SHARED_FILES.includes(name) ? name : null);
 }
 
-// Claude records where plugins live as full paths. Paths through the profile
-// are rewritten to the user's own folder, so plain claude can use them too.
-export function fixPluginPaths(directory: string, source: string) {
-  const prefixes = new Set([path.join(directory, "plugins")]);
+// Claude records where plugins live as full paths, and only trusts ones in its
+// own folder. Rewrites paths into one setup's plugins to the other's, in `to`.
+// A copy never writes through a link into the user's dotfiles.
+export function fixPluginPaths(from: string, to: string, copy = false) {
+  const prefixes = new Set([path.join(from, "plugins")]);
   try {
-    prefixes.add(path.join(fs.realpathSync(directory), "plugins"));
+    prefixes.add(path.join(fs.realpathSync(from), "plugins"));
   } catch {
-    // no profile yet
+    // no such folder yet
   }
-  const plugins = path.join(source, "plugins");
+  const plugins = path.join(to, "plugins");
   const rewrite = (value: unknown): unknown => {
     if (typeof value === "string") {
       for (const prefix of prefixes)
@@ -336,8 +337,9 @@ export function fixPluginPaths(directory: string, source: string) {
     const data = readJson(file);
     if (data === undefined) continue;
     const fixed = JSON.stringify(rewrite(data), null, 2) + "\n";
-    if (fixed !== JSON.stringify(data, null, 2) + "\n")
-      writeAtomic(file, fixed);
+    if (fixed === JSON.stringify(data, null, 2) + "\n") continue;
+    if (copy && lstat(file)?.isSymbolicLink()) fs.rmSync(file);
+    writeAtomic(file, fixed);
   }
 }
 
