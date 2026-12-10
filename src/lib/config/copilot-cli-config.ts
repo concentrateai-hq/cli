@@ -86,6 +86,11 @@ function copilotModel(model: Model) {
   // Copilot budgets the prompt separately; leave room for the answer.
   const prompt =
     context && output && context > output ? context - output : context;
+  const levels =
+    (model.reasoningSupport ?? model.reasoning) === true
+      ? (model.efforts ?? [])
+      : [];
+  const effort = levels.some((level) => level !== "none");
   return {
     id: model.id,
     provider: copilotProvider(model.id),
@@ -97,9 +102,9 @@ function copilotModel(model: Model) {
       supports: {
         toolCalls: true,
         vision: Boolean(model.image),
-        reasoningEffort:
-          (model.reasoningSupport ?? model.reasoning) === true &&
-          (model.efforts ?? []).some((effort) => effort !== "none"),
+        reasoningEffort: effort,
+        // The boolean alone shows no effort control; Copilot reads the levels.
+        ...(effort ? { reasoning_effort: levels } : {}),
       },
     },
   };
