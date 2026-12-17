@@ -183,7 +183,10 @@ export function prepareClaudeProfile(env: Environment, mcp: McpServers = {}) {
     // copy: the user's new things are added, and cn's own stay.
     for (const name of [...SHARED_DIRS, ...SHARED_FILES])
       (sync ? linkShared : copyShared)(sharing, name);
+    // On, plain claude must find plugins installed under cn; off, cn's copy
+    // must point at its own plugins, or Claude refuses to update them.
     if (sync) fixPluginPaths(directory, source);
+    else fixPluginPaths(source, directory, true);
     syncAllSettings(true);
     // An explicit CLAUDE_CONFIG_DIR moves Claude's global state file into it.
     const global = env.CLAUDE_CONFIG_DIR
