@@ -57,6 +57,7 @@ Usage:
   cn configure copilot-cli                    Connect GitHub Copilot CLI (terminal)
   cn configure copilot-app                    Connect the GitHub Copilot app (desktop; quit it first)
   cn configure zed                            Connect the Zed editor's agent panel
+  cn configure dsh                            Connect the DeepSeek Harness desktop app
   cn settings                                 Open interactive settings
   cn config                                   Show key status and default models
   cn login [--device] [--new|--rotate]        Sign in and save an API key (--name N, --fresh)

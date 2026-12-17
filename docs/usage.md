@@ -168,6 +168,7 @@ cn configure copilot-cli        # GitHub Copilot CLI (terminal)
 cn configure cursor             # Cursor desktop; quit the app first
 cn configure copilot-app        # GitHub Copilot app (desktop, macOS); quit the app first
 cn configure zed                # Zed editor; no need to quit it
+cn configure dsh                # DeepSeek Harness desktop app
 ```
 
 `cn configure copilot` asks whether you mean GitHub Copilot CLI or the GitHub
@@ -203,10 +204,15 @@ default agent model yet, makes Claude Sonnet the default. Zed reloads its
 settings on its own. On macOS the key goes in the keychain; on Linux set
 `CONCENTRATE_API_KEY` for Zed or enter the key in Zed's agent settings.
 
+For DeepSeek Harness, open the app once so it creates its settings. cn adds
+"Concentrate" and "Concentrate Claude" providers and saves your key in the
+app's credentials file; quit and reopen the app, then pick a model under
+Concentrate.
+
 To restore the settings from before Configure:
 
 ```sh
-cn reset claude                 # Or codex, opencode, pi, copilot-cli, cursor, copilot-app, zed
+cn reset claude                 # Or codex, opencode, pi, copilot-cli, cursor, copilot-app, zed, dsh
 ```
 
 Reset preserves settings you edited afterward and reports what it kept. Shell

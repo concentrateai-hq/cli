@@ -24,6 +24,12 @@ import {
   zedConfigured,
 } from "../config/zed-config.js";
 import {
+  configureDsh,
+  dshConfigured,
+  refreshDshKey,
+  resetDsh,
+} from "../config/dsh-config.js";
+import {
   appHeaders,
   codexHeaderConfig,
   configDocument,
@@ -94,7 +100,9 @@ export const toolConfigured = (
         ? copilotCliConfigured(env)
         : id === "zed"
           ? zedConfigured(env)
-          : hasNativeSetup(receiptFile(id, env));
+          : id === "dsh"
+            ? dshConfigured(env)
+            : hasNativeSetup(receiptFile(id, env));
 // For menus and status lines: settings cn cannot read show as not configured.
 export const toolConfiguredOrFalse = (
   id: ConfigurableToolId,
@@ -192,11 +200,11 @@ export async function configureTool(
   id: ConfigurableToolId,
   env: Environment = process.env,
 ) {
-  if (id === "cursor" || id === "copilot-app" || id === "zed") {
+  if (id === "cursor" || id === "copilot-app" || id === "zed" || id === "dsh") {
     const key = readStoredKey(env);
     if (!key)
       throw new CnError(
-        `Save your Concentrate API key with cn key before configuring ${id === "cursor" ? "Cursor" : id === "zed" ? "Zed" : "the GitHub Copilot app"}.`,
+        `Save your Concentrate API key with cn key before configuring ${id === "cursor" ? "Cursor" : id === "zed" ? "Zed" : id === "dsh" ? "DeepSeek Harness" : "the GitHub Copilot app"}.`,
       );
     const { models } = await fetchCatalog({ env });
     return (
@@ -204,7 +212,9 @@ export async function configureTool(
         ? configureCursor
         : id === "zed"
           ? configureZed
-          : configureCopilot
+          : id === "dsh"
+            ? configureDsh
+            : configureCopilot
     )(API_ROOT, key, models, env);
   }
   const adapter = getHarness(id);
@@ -469,6 +479,7 @@ export function resetTool(
   if (id === "copilot-app") return resetCopilot(env);
   if (id === "copilot-cli") return resetCopilotCli(env);
   if (id === "zed") return resetZed(env);
+  if (id === "dsh") return resetDsh(env);
   const files = toolConfigPaths(id, env);
   const moved = id === "codex" ? restoreCodexThreads(env) : 0;
   const result = withSetupLock(toolSetupDir(id, env), () =>
@@ -521,6 +532,17 @@ export function refreshConfiguredKey(env: Environment = process.env) {
       problems.push(
         new CnError(
           `Your cn API key was saved, but Zed's key was not refreshed. ${errorMessage(error)}`,
+        ),
+      );
+    }
+  }
+  if (saved && dshConfigured(env)) {
+    try {
+      refreshDshKey(saved, env);
+    } catch (error) {
+      problems.push(
+        new CnError(
+          `Your cn API key was saved, but DeepSeek Harness's key was not refreshed. ${errorMessage(error)}`,
         ),
       );
     }

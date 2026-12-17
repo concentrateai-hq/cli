@@ -212,3 +212,30 @@ picked in Zed afterward is yours: Configure and Reset leave it alone. Reset,
 Logout, and global Reset remove the provider, the default model if cn set it,
 and the keychain entry if cn created it. `cn key` replaces the keychain copy.
 Zed does not need to be closed for any of these. Windows is not supported.
+
+## DeepSeek Harness
+
+`cn configure dsh` edits the desktop app's profile in `$DSH_HOME`, or
+`~/.dsh`, and needs the app to have created `profiles/desktop` first. In
+`profiles/desktop/cordis.patch.yml` it adds two providers to the `llm-pi-ai`
+entry's `config.providers`, creating the entry if needed and keeping other
+entries, providers, comments, and `!!js` expressions:
+
+- `concentrate`: `openai-responses` at `https://api.concentrate.ai/v1`, with
+  every catalog model that supports tool calls except Claude 4.5 and newer.
+- `concentrate-claude`: `anthropic-messages` at `https://api.concentrate.ai`,
+  with Claude 4.5 and newer, so Claude prompts are cached. Claude 4.6 and newer
+  think adaptively.
+
+Each model lists its id, name, input types, context size and output limit when
+known (128,000 tokens of context otherwise), and its effort levels as
+`reasoningEfforts` (`off` sends `none`). Both providers read the key through
+`apiKeyEnv: CONCENTRATE_API_KEY`, which cn saves under `refs` in
+`.credentials.yaml`, adding `version: 1` to a new file. That file outranks the
+environment for the desktop app.
+
+Configure again (or `cn refresh`) replaces the model lists. `cn key` replaces
+the saved key. Reset, Logout, and global Reset remove the two providers and
+the key, leaving edits made since. Quit and reopen the app to see a change.
+DeepSeek Harness's headless profile ignores the credentials file and reads
+`CONCENTRATE_API_KEY` from its environment.
