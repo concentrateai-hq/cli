@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.1.8 (2026-12-18)
 
+- GitHub Copilot CLI's `/model` now offers the reasoning effort control for
+  Concentrate models that support it, with each model's own levels.
 - With Claude sync off, plugins and marketplaces installed in your Claude
   folder now update and install under `cn claude`.
 - `cn configure dsh` connects the DeepSeek Harness desktop app to Concentrate
