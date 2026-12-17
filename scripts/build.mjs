@@ -3,6 +3,7 @@ import fs from "node:fs";
 const notices = [
   ["smol-toml", "LICENSE"],
   ["jsonc-parser", "LICENSE.md"],
+  ["yaml", "LICENSE"],
 ]
   .map(
     ([name, file]) =>
@@ -19,6 +20,10 @@ await build({
   target: "node22.13",
   // Our own modules stay shared (one CnError class); list any new relative import here.
   external: ["../validation.js", "../errors.js"],
+  // yaml's CommonJS build requires Node built-ins.
+  banner: {
+    js: 'import { createRequire } from "node:module";\nconst require = createRequire(import.meta.url);',
+  },
   footer: {
     js: `/* Third-party notices:\n${notices.replaceAll("*/", "* /")}\n*/`,
   },

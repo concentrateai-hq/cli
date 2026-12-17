@@ -505,6 +505,7 @@ export function runLogout(env: Environment = process.env) {
     "cursor",
     "copilot-app",
     "zed",
+    "dsh",
   ] as const) {
     const label = configurableTool(id).label;
     try {

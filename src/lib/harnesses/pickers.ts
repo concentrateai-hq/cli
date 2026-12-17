@@ -345,6 +345,13 @@ const atLeast = (id: string, major: number, minor: number) => {
 // reject that and need token budgets instead.
 export const adaptiveClaude = (id: string) => atLeast(id, 4, 6);
 
+// Concentrate's Messages endpoint caches a Claude conversation as it grows. On
+// Responses the cache falls behind during tool loops and earlier tool results
+// are written again at 1.25x price. Claude before 4.5 stays on Responses:
+// Bedrock rejects the field pi-ai adds to budget thinking there.
+export const claudeOnMessages = (id: string) =>
+  isClaudeModel(id) && atLeast(id, 4, 5);
+
 export function piConfig(
   apiRoot: string,
   models: Model[],
@@ -362,12 +369,7 @@ export function piConfig(
     if (contextWindow) data.contextWindow = contextWindow;
     if (maxTokens) data.maxTokens = maxTokens;
     if (entry.cost) data.cost = entry.cost;
-    // Concentrate's Messages endpoint caches a Claude conversation as it grows,
-    // with Pi marking each new turn. On Responses the cache falls behind during
-    // tool loops and earlier tool results are written again at 1.25x price.
-    // Claude before 4.5 stays on Responses: Bedrock rejects the field Pi adds to
-    // budget thinking on those models through the Messages endpoint.
-    if (isClaudeModel(entry.id) && atLeast(entry.id, 4, 5)) {
+    if (claudeOnMessages(entry.id)) {
       data.api = "anthropic-messages";
       data.baseUrl = apiRoot;
     }

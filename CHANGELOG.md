@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- `cn configure dsh` connects the DeepSeek Harness desktop app to Concentrate
+  with every model that supports tool calls. Claude models get their own
+  "Concentrate Claude" provider on the Anthropic API, so they're cached.
+  `cn key` updates the key, and `cn reset dsh` removes it.
+
 ## 0.1.7 (2026-12-02)
 
 - On macOS, `cn update`, `cn refresh` and `cn key` no longer make the

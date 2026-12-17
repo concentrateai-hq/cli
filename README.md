@@ -23,6 +23,7 @@ and the coding tools you want to use installed on your `PATH`.
 | Cursor (desktop)             | Work in progress. Set up with `cn configure cursor`.      |
 | GitHub Copilot app (desktop) | Works (macOS). Set up with `cn configure copilot-app`.    |
 | Zed                          | Works. Set up with `cn configure zed`.                    |
+| DeepSeek Harness (desktop)   | Works. Set up with `cn configure dsh`.                    |
 
 ## Install
 
@@ -172,6 +173,17 @@ The GitHub Copilot desktop app. macOS only for now.
 - `cn key` updates the key, and `cn reset zed` or `cn logout` removes the
   provider. Your other settings, providers, and comments are left alone, and so
   is a default model you picked yourself.
+
+## DeepSeek Harness
+
+- `cn configure dsh` adds "Concentrate" and "Concentrate Claude" providers with
+  the Concentrate models that support tool calls. Open DeepSeek Harness once
+  first, then pick a model under Concentrate.
+- Claude models use the Anthropic API under "Concentrate Claude", so their
+  prompts are cached.
+- cn saves your key in DeepSeek Harness's credentials file. `cn key` updates
+  it, and `cn reset dsh` or `cn logout` removes the providers and the key.
+  Providers you added yourself are left alone.
 
 ## Models
 

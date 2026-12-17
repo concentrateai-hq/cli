@@ -7,11 +7,41 @@ import {
   SyntaxKind,
   type ParseError,
 } from "jsonc-parser";
+import {
+  isMap,
+  isSeq,
+  parseDocument,
+  type Document,
+  type YAMLMap,
+  type YAMLSeq,
+} from "yaml";
 import { isDeepStrictEqual } from "node:util";
 import { isRecord } from "../validation.js";
 import { CnError } from "../errors.js";
 
-export type ConfigFormat = "json" | "toml" | "text";
+// "cordis" is a YAML list of entries, addressed by each entry's id.
+export type ConfigFormat = "json" | "toml" | "yaml" | "cordis" | "text";
+
+// Keep `!!js` expressions as written; cn never evaluates them.
+const JS_TAG = {
+  tag: "tag:yaml.org,2002:js",
+  resolve: (source: string) => source,
+  identify: () => false,
+};
+function yamlDocument(text: string, format: "yaml" | "cordis") {
+  const doc: Document = parseDocument(text, { customTags: [JS_TAG] });
+  if (doc.errors.length) throw new Error("Invalid configuration");
+  if (doc.contents === null)
+    doc.contents = doc.createNode(format === "yaml" ? {} : []);
+  if (format === "yaml" ? !isMap(doc.contents) : !isSeq(doc.contents))
+    throw new Error("Invalid configuration");
+  return doc;
+}
+const cordisEntries = (doc: Document) =>
+  (isSeq(doc.contents) ? doc.contents.items : []).filter(
+    (item): item is YAMLMap =>
+      isMap(item) && typeof item.get("id") === "string",
+  );
 
 // A file holding only whitespace or comments is an empty JSON document.
 const emptyJson = (text: string) => {
@@ -26,6 +56,17 @@ export function parseConfig(
 ): Record<string, unknown> {
   if (format === "text") return { content: text };
   try {
+    if (format === "yaml")
+      return yamlDocument(text, format).toJS() as Record<string, unknown>;
+    if (format === "cordis")
+      return Object.fromEntries(
+        cordisEntries(yamlDocument(text, format)).map(
+          (entry): [string, unknown] => [
+            String(entry.get("id")),
+            entry.toJSON(),
+          ],
+        ),
+      );
     const errors: ParseError[] = [];
     const result: unknown =
       format === "toml"
@@ -38,7 +79,7 @@ export function parseConfig(
     return result;
   } catch {
     throw new CnError(
-      `The existing ${format.toUpperCase()} configuration is invalid; it was left unchanged.`,
+      `The existing ${format === "cordis" ? "YAML" : format.toUpperCase()} configuration is invalid; it was left unchanged.`,
     );
   }
 }
@@ -140,6 +181,8 @@ export function setConfig(
         formattingOptions: { insertSpaces: true, tabSize: 2 },
       }),
     );
+  if (format === "yaml" || format === "cordis")
+    return setYaml(text, format, key, value);
   const doc = parseConfig(text, format);
   let target = doc;
   for (const part of key.slice(0, -1)) {
@@ -155,4 +198,43 @@ export function setConfig(
   if (value === undefined) delete target[last];
   else target[last] = value;
   return patchToml(text, key, value, doc) ?? stringifyToml(doc);
+}
+
+// Edits the YAML document in place, so comments and other entries survive.
+function setYaml(
+  text: string,
+  format: "yaml" | "cordis",
+  key: string[],
+  value: unknown,
+) {
+  let doc: Document;
+  try {
+    doc = yamlDocument(text, format);
+  } catch {
+    throw new CnError(
+      "The existing YAML configuration is invalid; it was left unchanged.",
+    );
+  }
+  if (format === "yaml") {
+    if (value === undefined) doc.deleteIn(key);
+    else doc.setIn(key, value);
+    return doc.toString();
+  }
+  const [id, ...path] = key;
+  const list = doc.contents as YAMLSeq;
+  let entry = cordisEntries(doc).find((item) => item.get("id") === id);
+  if (!entry) {
+    if (value === undefined) return text;
+    entry = doc.createNode({ id }) as YAMLMap;
+    list.items.push(entry);
+    list.flow = false;
+  }
+  if (value !== undefined) entry.setIn(path, value);
+  else {
+    entry.deleteIn(path);
+    // An entry left with only its id would still replace the plugin's config.
+    if (!path.length || entry.items.length === 1)
+      list.items.splice(list.items.indexOf(entry), 1);
+  }
+  return doc.toString();
 }
