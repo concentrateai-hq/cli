@@ -102,7 +102,9 @@ function receipt(file: string, allowed: string[]): Receipt | null {
             path.relative(path.dirname(file), item.file).split(path.sep)[0],
           ))
       ) ||
-      !["json", "toml", "text"].includes(String(item.format)) ||
+      !["json", "toml", "yaml", "cordis", "text"].includes(
+        String(item.format),
+      ) ||
       !(item.original === null || typeof item.original === "string") ||
       typeof item.written !== "string" ||
       !Array.isArray(item.changes)

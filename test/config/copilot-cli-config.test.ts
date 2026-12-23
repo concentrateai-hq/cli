@@ -148,7 +148,12 @@ test("model entries carry the display name and what the model supports", () => {
     maxContextWindowTokens: 1000000,
     maxOutputTokens: 128000,
     capabilities: {
-      supports: { toolCalls: true, vision: true, reasoningEffort: true },
+      supports: {
+        toolCalls: true,
+        vision: true,
+        reasoningEffort: true,
+        reasoning_effort: ["low", "medium", "high"],
+      },
     },
   });
   const noEffort = copilotEntries(
@@ -162,7 +167,11 @@ test("model entries carry the display name and what the model supports", () => {
     ],
     { apiKey: "sk-x" },
   ).models[0];
-  expect(noEffort.capabilities.supports.reasoningEffort).toBe(false);
+  expect(noEffort.capabilities.supports).toStrictEqual({
+    toolCalls: true,
+    vision: false,
+    reasoningEffort: false,
+  });
   // Only a context size: the prompt may use all of it.
   const contextOnly = copilotEntries(ROOT, [model("c", { output: null })], {
     apiKey: "sk-x",

@@ -2,6 +2,7 @@ import { getHarness, isHarness, listHarnesses } from "./registry.js";
 import { CURSOR_NOTICE } from "../config/cursor-config.js";
 import { COPILOT_NOTICE } from "../config/copilot-config.js";
 import { ZED_DONE, ZED_NOTICE } from "../config/zed-config.js";
+import { DSH_DONE, DSH_NOTICE } from "../config/dsh-config.js";
 import type { ConfigurableToolId, DesktopAppId } from "../types.js";
 
 // Desktop apps are configured, never launched, and choose models themselves.
@@ -26,6 +27,13 @@ export const DESKTOP_APPS = {
     notice: ZED_NOTICE,
     done: ZED_DONE,
     reset: "Removed. Zed picks up the change on its own.",
+  },
+  dsh: {
+    id: "dsh",
+    label: "DeepSeek Harness",
+    notice: DSH_NOTICE,
+    done: DSH_DONE,
+    reset: "Removed. Quit and reopen DeepSeek Harness to see the change.",
   },
 } as const;
 export const isDesktopApp = (id: string): id is DesktopAppId =>

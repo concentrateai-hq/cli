@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.1.8 (2026-12-18)
+
+- GitHub Copilot CLI's `/model` now offers the reasoning effort control for
+  Concentrate models that support it, with each model's own levels.
+- With Claude sync off, plugins and marketplaces installed in your Claude
+  folder now update and install under `cn claude`.
+- `cn configure dsh` connects the DeepSeek Harness desktop app to Concentrate
+  with every model that supports tool calls. Claude models get their own
+  "Concentrate Claude" provider on the Anthropic API, so they're cached.
+  `cn key` updates the key, and `cn reset dsh` removes it.
+
 ## 0.1.7 (2026-12-02)
 
 - On macOS, `cn update`, `cn refresh` and `cn key` no longer make the
